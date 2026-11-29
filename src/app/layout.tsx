@@ -31,25 +31,24 @@ export default function RootLayout({
   return (
     <html lang="ja">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         {/*
-          日本語フォントの指定を整理した。
-          - Shippori Mincho: どのページでも使われていなかったので削除
-          - Noto Sans JP 300: 使用箇所が無く一度も読まれていなかったので削除
-          - Noto Serif JP 500/900: 会社概要・採用・実績・問い合わせの少数の見出しだけ。
-            それぞれ 400 / 700 に寄せた
-          ここは jp-subset.css に無い文字(記事を追加して新しい漢字が出た場合など)の
-          受け皿としても残してある。
+          Inter と Oswald は自前ホストに切り替えた（2026-11-29）。
+          以前はここに fonts.googleapis.com への link があり、それ1本が描画を止めていた。
+          本番のHTMLを書き換えて実測（Pixel 7 / 4G相当 / CPU 4倍スロットル）:
+            link あり        FCP 7,312ms / LCP 7,312ms
+            link を全部外す  FCP 1,440ms / LCP 5,100ms
+          Noto Sans JP / Noto Serif JP は Google 側が CJK を約120個の unicode-range に
+          分割して返すため CSS 自体が大きく、しかも第三者ドメインの DNS・TLS・取得を
+          待ってから描画が始まっていた。
+          日本語は下の jp-subset.css が受け持つ。収録外の文字は端末の日本語フォントに落ちる。
+          記事を追加したら scripts/subset-jp-fonts.mjs を回す運用は変わらない。
         */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@400;700&family=Oswald:wght@600;700&display=swap"
-          rel="stylesheet"
-        />
+        <link rel="stylesheet" href="/fonts/latin-subset.css" />
         {/*
-          サイトで実際に使う文字だけを収録した自前フォント。Google Fonts より後ろに置くことで
-          こちらが優先される。収録外の文字は上の Google Fonts 側から落ちる。
-          作り直しは scripts/subset-jp-fonts.mjs
+          サイトで実際に使う文字だけを収録した自前の日本語フォント。
+          Google Fonts をやめたので、ここが日本語の唯一の供給元になった。
+          収録外の文字は端末の日本語フォント（Hiragino / Yu Gothic 等）に落ちる。
+          記事を追加して新しい漢字が出たら scripts/subset-jp-fonts.mjs で作り直す。
         */}
         <link rel="stylesheet" href="/fonts/jp-subset.css" />
         {/*

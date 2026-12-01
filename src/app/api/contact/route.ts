@@ -215,7 +215,96 @@ async function sendEmail({ apiKey, from, to, subject, text, html, replyTo }: Sen
   return response;
 }
 
+const CONTACT_PATH = "/contact";
+const THANKS_PATH = "/thanks";
+
+/**
+ * JavaScript が動かなかったときに飛んでくる素のフォーム送信かどうか。
+ * /contact のフォームは <form method="post" action="/api/contact"> で、
+ * 通常は StaticHtmlPage の useEffect が preventDefault して fetch に差し替える。
+ * ハイドレーション前の送信・JSエラー・スクリプト遮断ではその差し替えが効かず、
+ * urlencoded の素のPOSTがここに来る。従来はそれを JSON として読もうとして失敗し、
+ * 400 を返していた（＝問い合わせが届かず、訪問者には生のJSONが見えていた）。
+ */
+function isNativeFormPost(request: Request) {
+  const type = (request.headers.get("content-type") ?? "").toLowerCase();
+  return (
+    type.startsWith("application/x-www-form-urlencoded") ||
+    type.startsWith("multipart/form-data")
+  );
+}
+
+/** 素のフォーム送信が失敗したときに返す、それだけで完結した最小のページ */
+function nativeFormErrorPage(message: string) {
+  const safe = message
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+  const body = [
+    "<!doctype html>",
+    '<html lang="ja"><head><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width,initial-scale=1">',
+    '<meta name="robots" content="noindex">',
+    "<title>送信できませんでした｜MIRASISONE</title>",
+    "<style>body{font-family:system-ui,sans-serif;margin:0;padding:48px 20px;background:#0b0b0d;color:#f2f2f4;line-height:1.8}",
+    "main{max-width:36rem;margin:0 auto}h1{font-size:1.25rem;margin:0 0 1rem}",
+    "a{color:#9fd3ff}</style></head><body><main>",
+    "<h1>送信できませんでした</h1>",
+    `<p>${safe}</p>`,
+    `<p><a href="${CONTACT_PATH}">お問い合わせフォームに戻る</a></p>`,
+    "<p>お急ぎの場合は company@mirasisone.com までご連絡ください。</p>",
+    "</main></body></html>",
+  ].join("");
+  return new NextResponse(body, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
+}
+
 export async function POST(request: Request) {
+  // JSON（通常の fetch 経路）はこれまでと完全に同じ処理を通す。
+  if (!isNativeFormPost(request)) return handleJsonPost(request);
+
+  let fields: Record<string, string>;
+  try {
+    const form = await request.formData();
+    fields = {};
+    for (const [key, raw] of form.entries()) {
+      if (typeof raw === "string") fields[key] = raw;
+    }
+  } catch {
+    return nativeFormErrorPage("送信内容を読み取れませんでした。お手数ですが、もう一度お試しください。");
+  }
+
+  // レート制限が x-forwarded-for を見ているので、ヘッダーはそのまま引き継ぐ。
+  const headers = new Headers(request.headers);
+  headers.set("content-type", "application/json");
+
+  const result = await handleJsonPost(
+    new Request(request.url, { method: "POST", headers, body: JSON.stringify(fields) }),
+  );
+
+  if (result.ok) {
+    // 303 で GET /thanks に送る。参照元は /contact のままなので、
+    // thanks/LeadEvent.tsx の発火条件（同一オリジン・パスが /contact）を満たす。
+    return NextResponse.redirect(new URL(THANKS_PATH, request.url), 303);
+  }
+
+  let message = "送信できませんでした。お手数ですが、もう一度お試しください。";
+  try {
+    const data = (await result.json()) as { message?: unknown };
+    if (typeof data?.message === "string" && data.message) message = data.message;
+  } catch {
+    // 本文が読めなければ既定の文面のまま返す
+  }
+  return nativeFormErrorPage(message);
+}
+
+/**
+ * 旧 POST の本体。中身は1行も変えていない（JSON を受けて JSON を返す）。
+ * 上の POST から、JSON のときはそのまま、素のフォームのときは積み替えて呼ばれる。
+ */
+async function handleJsonPost(request: Request) {
   let payload: ContactPayload;
 
   try {

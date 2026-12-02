@@ -333,11 +333,52 @@ export function StaticHtmlPage({ page, contactLinks = false, pageId }: StaticHtm
       }
     }
 
+    // 問い合わせフォームの送信だけは待たせない。遅らせると、
+    // ハイドレーション直後に送信した人の問い合わせが素のPOSTになってしまう。
     ensureContactFormSubmit();
-    runScripts();
+
+    /**
+     * Wix 由来のインラインスクリプトは、最初の描画が済んでから走らせる。
+     *
+     * 2026-12-02 の実測（Pixel 7 / 4G相当 / CPU 4倍スロットル）:
+     *   ヒーロー画像の取得完了      733ms
+     *   ヒーロー要素が可視・配置済み 1,200ms（opacity 1 / 372x209 / 画面内）
+     *   実際に LCP が記録される     5,476ms
+     * 画像もCSSもレイアウトも1.2秒で揃っているのに、4秒以上描画されない。
+     * メインスレッドがJavaScriptで埋まっているのが原因だった。
+     *
+     * 内訳（2026-11-29・Long Animation Frame API）:
+     *   alignServiceCards 系4関数  1,015ms（うち強制同期レイアウト 912ms）
+     *   tick（rAFループ）            537ms（うち強制同期レイアウト 461ms）
+     * カードの高さをJSで測って揃える処理が、毎回レイアウトを同期的に確定させている。
+     *
+     * 処理自体は消さず、順番だけ後ろにずらす。
+     * 2フレーム待って最初の描画を通し、そのあとアイドル時間に実行する。
+     * 見た目は変わらないが、カードの高さが揃うのが数百ms遅れる。
+     * （HomeIntro の動画読み込みが既に同じやり方をしている）
+     */
+    let idleHandle = 0;
+    let fallbackTimer = 0;
+    const startScripts = () => {
+      if (cancelled) return;
+      void runScripts();
+    };
+    const scheduleScripts = () => {
+      if (cancelled) return;
+      const idle = window.requestIdleCallback;
+      if (idle) idleHandle = idle(startScripts, { timeout: 1500 });
+      else fallbackTimer = window.setTimeout(startScripts, 200);
+    };
+    // 1フレームでは描画が済まないことがあるので2フレーム待つ
+    const raf1 = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(scheduleScripts);
+    });
 
     return () => {
       cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      if (idleHandle && window.cancelIdleCallback) window.cancelIdleCallback(idleHandle);
+      if (fallbackTimer) window.clearTimeout(fallbackTimer);
       timeouts.forEach((timeout) => window.clearTimeout(timeout));
       cleanups.forEach((cleanup) => cleanup());
       injectedScripts.forEach((script) => script.remove());

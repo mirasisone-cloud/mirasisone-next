@@ -92,6 +92,13 @@ const nextConfig: NextConfig = {
                       destination: "/post/projection-mapping-cost-guide",
                       permanent: true,
             })),
+            // 同じタイトル・ほぼ同じ本文の記事が2つのURLで公開されていた（2026-12-06 に発見）。
+            // -1 側は Q&A と STEP が1段落に潰れた劣化版だったので、そちらを本体へ寄せる。
+            {
+                      source: "/post/projection-mapping-seisaku-guide-1",
+                      destination: "/post/projection-mapping-seisaku-guide",
+                      permanent: true,
+            },
             {
                       source: "/news",
                       destination: "/blog",

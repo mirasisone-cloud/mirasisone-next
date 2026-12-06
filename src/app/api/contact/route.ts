@@ -107,6 +107,37 @@ function withCampaignName(attribution: string) {
   });
 }
 
+/**
+ * 通知メールの件名に、仕分けに必要な事実だけを並べる。
+ *
+ * 2026-12-06 まで件名は「【MIRASISONE】お問い合わせ: ○○ 様」で固定だった。
+ * 実際の相談も、制作会社からの営業の売り込みも、受信箱では見分けがつかない。
+ * 2026-11-05〜12-04 の30日で form@ 宛ての送信は34件あり、その多くが営業だった
+ * （12/1に3件、12/3に1件、12/4に3件、12/5に1件）。
+ * その結果、11/25に届いた広告由来の相談が11日間気づかれないままになっていた。
+ *
+ * ここでは「営業かどうか」の判定はしない。判定を誤ると本物の相談を
+ * 埋もれさせてしまい、いま起きている問題をかえって悪くする。
+ * 代わりに、営業の送信にはまず入っていない項目（ご予算・実施予定時期・流入元）が
+ * 入っているかどうかを、件名にそのまま出す。判断は人がする。
+ */
+function buildSubject(payload: ContactPayload) {
+  /** 件名は受信箱で途中までしか見えないので、1項目を短く切る */
+  const brief = (text: string, max = 14) =>
+    text.length > max ? `${text.slice(0, max)}…` : text;
+
+  const marks: string[] = [];
+  // 流入元が残っている＝広告からの着地。営業の売り込みにはまず付かない
+  if (value(payload, "attribution")) marks.push("広告");
+  const budget = value(payload, "budget");
+  const schedule = value(payload, "schedule");
+  if (budget) marks.push(brief(budget));
+  if (schedule) marks.push(brief(schedule));
+
+  const name = value(payload, "name");
+  const detail = marks.length > 0 ? marks.join("｜") : "必須項目のみ";
+  return `【MIRASISONE】${name} 様｜${detail}`;
+}
 function buildMessage(payload: ContactPayload) {
   const attribution = value(payload, "attribution");
   const rows = [
@@ -356,7 +387,7 @@ async function handleJsonPost(request: Request) {
   const from = process.env.CONTACT_FROM_EMAIL ?? "MIRASISONE <onboarding@resend.dev>";
 
   const { text, html } = buildMessage(payload);
-  const subject = `【MIRASISONE】お問い合わせ: ${value(payload, "name")} 様`;
+  const subject = buildSubject(payload);
 
   if (!apiKey) {
     // 設定漏れで問い合わせを失わないよう、内容をログに残す（Vercel のログから復旧できる）

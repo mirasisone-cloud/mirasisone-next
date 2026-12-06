@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { LegacyPageShell } from "@/components/LegacyPageLayout";
+import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
+import { DEFAULT_OG_IMAGE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "プライバシーポリシー",
@@ -13,6 +15,7 @@ export const metadata: Metadata = {
     description:
       "MIRASISONEのプライバシーポリシーです。個人情報の取得、利用、管理、第三者提供、開示請求等について定めています。",
     url: "/privacy-policy",
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 
@@ -58,9 +61,13 @@ const policies = [
 export default function PrivacyPolicyPage() {
   return (
     <LegacyPageShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(breadcrumbJsonLd("プライバシーポリシー", "/privacy-policy"))} />
+
       <section className="legacy-hero legacy-hero-policy">
         <p>PRIVACY POLICY</p>
-        <h1>Privacy Policy</h1>
+        <h1>
+          Privacy Policy<span>プライバシーポリシー</span>
+        </h1>
       </section>
 
       <article className="legacy-policy">

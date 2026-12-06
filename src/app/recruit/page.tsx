@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegacyPageShell } from "@/components/LegacyPageLayout";
+import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
+import { DEFAULT_OG_IMAGE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "採用情報｜3DCG・空間演出クリエイター募集",
@@ -14,6 +16,7 @@ export const metadata: Metadata = {
     description:
       "MIRASISONEの採用情報です。映像制作、3DCG、プロジェクションマッピング、空間演出に関わるクリエイターを募集しています。",
     url: "/recruit",
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 
@@ -31,9 +34,13 @@ const flow = ["お問い合わせ", "実績・ポートフォリオ確認", "オ
 export default function RecruitPage() {
   return (
     <LegacyPageShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(breadcrumbJsonLd("採用情報", "/recruit"))} />
+
       <section className="legacy-hero legacy-hero-recruit">
         <p>RECRUIT INFO</p>
-        <h1>RECRUIT</h1>
+        <h1>
+          RECRUIT<span>採用情報</span>
+        </h1>
       </section>
 
       <section className="legacy-section legacy-two-column">

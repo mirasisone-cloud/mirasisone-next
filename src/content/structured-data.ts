@@ -94,6 +94,21 @@ export const servicesJsonLd = {
   })),
 };
 
+/**
+ * 固定ページのパンくず。検索結果でURLの代わりに「mirasisone.com > 費用の目安」と出る。
+ * 記事ページは階層が1つ深いので page.tsx 側で自前に持っている。
+ */
+export function breadcrumbJsonLd(name: string, path: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "ホーム", item: APP_ORIGIN },
+      { "@type": "ListItem", position: 2, name, item: appUrl(path) },
+    ],
+  };
+}
+
 export function jsonLdScript(data: unknown) {
   return { __html: JSON.stringify(data) };
 }

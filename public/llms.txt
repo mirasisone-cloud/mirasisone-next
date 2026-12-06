@@ -1,0 +1,44 @@
+# 株式会社MIRASISONE
+
+> 東京のプロジェクションマッピング・空間演出の企画制作会社です。企画・体験設計から3DCG映像制作、機材選定・設置、運用設計までを一貫して手がけます。飲食店・ホテル・商業施設・自治体イベント・寺社・城郭などの実績があります。本社は東京都文京区小日向3-1-8 ヴィラホワイト2F、連絡先は company@mirasisone.com です。
+
+## 主なページ
+
+- [トップ](https://mirasisone.com/): 事業内容、提供価値、制作の流れ、よくある質問。
+- [実績・サービス](https://mirasisone.com/works): プロジェクションマッピング、3DCG映像制作、AR・XRコンテンツ、イマーシブ空間演出の制作領域と実績19件。
+- [費用の目安](https://mirasisone.com/price): 屋内200万円から、屋外500万円から。規模別の金額、含まれるもの、費用を左右する変数、費用に関するよくある質問。
+- [会社概要](https://mirasisone.com/company): 会社名、代表、所在地、事業内容。
+- [採用情報](https://mirasisone.com/recruit): 映像クリエイター、3DCGクリエイター、空間演出プランナー、テクニカルディレクターの募集。
+- [記事一覧](https://mirasisone.com/blog): プロジェクションマッピング・空間演出の解説記事126本。
+- [お問い合わせ](https://mirasisone.com/contact): 無料相談・概算見積りの受付フォーム。
+
+## 費用・発注の解説記事
+
+- [プロジェクションマッピング導入費用は？規模別・用途別の相場とコストを抑える方法](https://mirasisone.com/post/projection-mapping-cost-guide): 小規模40万円〜・中規模150万円〜・大規模500万円〜の内訳と見積りの流れ。
+- [プロジェクションマッピングの費用相場2026年完全版](https://mirasisone.com/post/projection-mapping-cost-2026): 屋外イベント・自治体・商業施設・店舗を規模別に比較。
+- [プロジェクションマッピング制作完全ガイド【2026年版】](https://mirasisone.com/post/projection-mapping-seisaku-guide): 費用の内訳、制作の流れ、会社の選び方、よくある失敗。
+- [プロジェクションマッピング会社の選び方と比較](https://mirasisone.com/post/projection-mapping-company): 現役クリエイターによる比較基準と失敗しないポイント。
+- [常設プロジェクションマッピングの運用と維持管理](https://mirasisone.com/post/permanent-projection-mapping-operation-maintenance): 導入後のコスト、映像更新、メンテナンス。
+- [プロジェクションマッピングに使える補助金・交付金](https://mirasisone.com/post/projection-mapping-subsidy-municipality-2026): 自治体・観光協会向けの探し方と予算の組み立て方。
+
+## 用途別の解説記事
+
+- [飲食店のプロジェクションマッピング導入ガイド2026](https://mirasisone.com/post/restaurant-projection-mapping-guide): 費用・演出・事例。
+- [ホテルのプロジェクションマッピング完全ガイド](https://mirasisone.com/post/hotel-projection-mapping): 設置場所別の演出パターンと発注基準。
+- [室内プロジェクションマッピングの活用事例](https://mirasisone.com/post/indoor-projection-mapping-guide): 飲食店・ホテル・商業施設の導入ガイド。
+- [ナイトタイムエコノミー×プロジェクションマッピング](https://mirasisone.com/post/nighttime-economy-projection-mapping-tourism-guide): 観光消費額を伸ばす夜間観光の設計方法。
+- [地方創生イベントのプロジェクションマッピング](https://mirasisone.com/post/regional-revitalization-projection-mapping-historic-buildings): 城郭・寺社・歴史的建造物への投影事例と注意点。
+- [神社・お寺でプロジェクションマッピングを行うには](https://mirasisone.com/post/shrine-temple-projection-mapping-guide): 寺社が気にする5つのことと進め方。
+- [インタラクティブプロジェクションマッピングとは](https://mirasisone.com/post/interactive-projection-mapping-guide): 体験型コンテンツの仕組み・活用シーン・費用。
+- [3DCGデジタルサイネージ制作の費用と活用事例](https://mirasisone.com/post/3dcg-digital-signage): コンテンツ設計から納品まで。
+
+## 導入事例
+
+- [麻布「和ノ音」プロジェクションマッピング導入事例](https://mirasisone.com/post/wanote-azabu-projection-mapping-270-immersive): 270度の没入空間とテーブル演出。
+- [プロジェクションマッピングレストラン東京｜Whitely×和ノ音](https://mirasisone.com/post/projection-mapping-restaurant-tokyo-whitely-wanote): 「食べる体験」の設計。
+- [飲食店にプロジェクションマッピングを導入するまでの全工程](https://mirasisone.com/post/restaurant-projection-mapping-installation-process): Whitely・和ノ音の実例で解説。
+
+## 関連サイト
+
+- [屋外プロジェクションマッピング](https://outdoor.mirasisone.com): 城郭・寺社・自治体イベント向けの専用ページ。
+- [屋内プロジェクションマッピング](https://indoor.mirasisone.com): 飲食店・店舗向けの専用ページ。

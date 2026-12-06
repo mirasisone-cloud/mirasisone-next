@@ -20,6 +20,13 @@ export const metadata: Metadata = {
     siteName: "MIRASISONE",
     locale: "ja_JP",
     type: "website",
+    // 既定のOG画像。これが無いと、個別に指定しているTOPと記事以外のページは
+    // SNSやLINEで共有したとき画像なしのテキストリンクになり、
+    // Twitterカードも summary_large_image から summary に落ちる（2026-11-26 に実測）。
+    images: [{ url: "/top-hero-pm-poster.webp", width: 1600, height: 1000 }],
+  },
+  twitter: {
+    card: "summary_large_image",
   },
 };
 

@@ -107,6 +107,8 @@ function rewriteLinks(html: string, contactLinks = false) {
   // 記事ページなどと同じ項目にそろえる（ページ内リンクだけの独自メニューをやめる）
   const commonNav = [
     ['/works', '実績・サービス'],
+    // 費用ページは検索需要が太いのに、このナビにだけ入っていなかった（2026-11-26）
+    ['/price', '費用'],
     ['/blog', '記事'],
     ['/company', '会社概要'],
     ['/recruit', '採用'],
@@ -125,7 +127,7 @@ function rewriteLinks(html: string, contactLinks = false) {
   // 会社概要・採用はどのページからも辿れなかったので、フッターに足す
   nextHtml = nextHtml.replace(
     /(<nav class="footer-simple-nav[^>]*>[\s\S]*?)(<\/nav>)/,
-    '$1<a href="/blog">TOPICS</a><a href="/company">COMPANY</a><a href="/recruit">RECRUIT</a><a href="/privacy-policy">PRIVACY</a>$2',
+    '$1<a href="/price">PRICING</a><a href="/blog">TOPICS</a><a href="/company">COMPANY</a><a href="/recruit">RECRUIT</a><a href="/privacy-policy">PRIVACY</a>$2',
   );
 
   if (contactLinks) {

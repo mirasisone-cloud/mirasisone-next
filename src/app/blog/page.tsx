@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { blogNavCategories, blogPosts } from "@/content/blog";
-import { appUrl } from "@/content/site";
+import { appUrl, DEFAULT_OG_IMAGE } from "@/content/site";
+import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
 
 export const metadata: Metadata = {
   title: "プロジェクションマッピングの費用・事例ガイド",
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
     description:
       "MIRASISONEのブログ記事一覧です。プロジェクションマッピング、3D映像制作、デジタルサイネージ、空間演出に関する記事を掲載しています。",
     url: appUrl("/blog"),
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 
@@ -39,6 +41,7 @@ export default async function BlogPage({ searchParams }: Props) {
   return (
     <>
       <SiteHeader />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(breadcrumbJsonLd("記事一覧", "/blog"))} />
       <main className="wix-blog-page" id="top">
       <header className="wix-blog-head">
         <p className="wix-blog-kicker">TOPICS・NEWS</p>

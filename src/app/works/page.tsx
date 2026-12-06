@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { StaticHtmlPage } from "@/components/StaticHtmlPage";
 import { worksPage } from "@/content/works";
 import { withWorkLinks, workLinkStyles } from "@/content/works-links";
-import { jsonLdScript, servicesJsonLd } from "@/content/structured-data";
+import { DEFAULT_OG_IMAGE } from "@/content/site";
+import { breadcrumbJsonLd, jsonLdScript, servicesJsonLd } from "@/content/structured-data";
 
 // 実績カードから映像のページへ飛べるようにする（2026-11-25。理由は works-links.ts に書いた）
 const page = { ...worksPage, body: withWorkLinks(worksPage.body), style: worksPage.style + workLinkStyles };
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
     description:
       "空間演出・3DCG・AR / XRコンテンツ制作のサービスと制作実績を紹介します。",
     url: "/works",
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 
@@ -27,6 +29,7 @@ export default function WorksPage() {
     <>
       {/* 提供サービスの一覧 */}
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(servicesJsonLd)} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(breadcrumbJsonLd("実績・サービス", "/works"))} />
       <StaticHtmlPage page={page} contactLinks />
     </>
   );

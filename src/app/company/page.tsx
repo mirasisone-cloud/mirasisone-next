@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { LegacyPageShell } from "@/components/LegacyPageLayout";
+import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
+import { DEFAULT_OG_IMAGE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "会社概要｜プロジェクションマッピング制作会社",
@@ -13,6 +15,7 @@ export const metadata: Metadata = {
     description:
       "プロジェクションマッピングや3DCG制作を手掛けるMIRASISONEの会社概要、ミッション、ビジョン、バリューを紹介します。",
     url: "/company",
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 
@@ -36,9 +39,14 @@ const values = [
 export default function CompanyPage() {
   return (
     <LegacyPageShell>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(breadcrumbJsonLd("会社概要", "/company"))} />
+
       <section className="legacy-hero legacy-hero-company">
         <p>ABOUT US</p>
-        <h1>COMPANY</h1>
+        {/* h1 が英語だけだと、何のページなのかが検索側に伝わらないので日本語を併記する */}
+        <h1>
+          COMPANY<span>会社概要</span>
+        </h1>
       </section>
 
       <section className="legacy-section legacy-two-column">

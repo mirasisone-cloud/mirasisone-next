@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegacyPageShell } from "@/components/LegacyPageLayout";
-import { jsonLdScript } from "@/content/structured-data";
+import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
 import {
   indoorTiers,
   outdoorTiers,
@@ -10,7 +10,7 @@ import {
   priceVariables,
   type PriceTier,
 } from "@/content/price";
-import { appUrl } from "@/content/site";
+import { appUrl, DEFAULT_OG_IMAGE } from "@/content/site";
 
 const DESCRIPTION =
   "プロジェクションマッピングの費用の目安。屋内は200万円から、屋外は500万円から。規模別の金額と含まれるもの、費用を左右する変数を掲載しています。概算見積りだけのご相談も歓迎です。";
@@ -25,6 +25,7 @@ export const metadata: Metadata = {
     title: "PRICING | MIRASISONE",
     description: DESCRIPTION,
     url: "/price",
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 
@@ -84,6 +85,7 @@ export default function PricePage() {
   return (
     <LegacyPageShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(priceFaqJsonLd)} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(breadcrumbJsonLd("費用の目安", "/price"))} />
 
       <section className="legacy-hero">
         <p>PRICING</p>

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { StaticHtmlPage } from "@/components/StaticHtmlPage";
 import { contactPage } from "@/content/contact";
-import { appUrl } from "@/content/site";
+import { appUrl, DEFAULT_OG_IMAGE } from "@/content/site";
+import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
 
 export const metadata: Metadata = {
   title: "お問い合わせ・無料相談｜費用のお見積りも",
@@ -16,6 +17,7 @@ export const metadata: Metadata = {
     description:
       "空間演出、プロジェクションマッピング、3DCGコンテンツ制作のご相談はこちら。企画・設計から実装まで、MIRASISONEがご対応します。",
     url: appUrl("/contact"),
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 
@@ -35,5 +37,10 @@ export default function ContactPage() {
     .contact-form .form-submit:disabled { cursor: wait; opacity: .7; }
     .nav-drawer { max-height: calc(100dvh - 64px); overflow-y: auto; }
   `;
-  return <StaticHtmlPage page={{ ...contactPage, body, style }} />;
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(breadcrumbJsonLd("お問い合わせ", "/contact"))} />
+      <StaticHtmlPage page={{ ...contactPage, body, style }} />
+    </>
+  );
 }

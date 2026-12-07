@@ -123,10 +123,6 @@ export function captureAdAttribution(): AdAttributionRecord | null {
     return null;
   }
 
-  // first-touch を優先する。トップで広告パラメータを拾ったあと /contact へ移動しても、
-  // そこで上書きして流入元を失わないようにする。
-  if (existing) return null;
-
   const params: Record<string, string> = {};
   try {
     const search = new URLSearchParams(window.location.search);
@@ -144,11 +140,26 @@ export function captureAdAttribution(): AdAttributionRecord | null {
     referrer = truncate(raw);
   }
 
-  // 拾えるものが何も無い訪問は記録しない。
-  // ただしこの判定のせいで、後から広告パラメータ付きで着地し直したときに
-  // 上書きできるようにもなる（記録が無いままなので first-touch 判定を通る）。
-  if (Object.keys(params).length === 0 && !referrer) return null;
+  // first-touch を優先する。トップで広告パラメータを拾ったあと /contact へ移動しても、
+  // そこで上書きして流入元を失わないようにする。
+  // ただし広告パラメータを持たない記録なら、後から広告つきで着地し直したときに上書きする。
+  if (existing) {
+    let prevParams = 0;
+    try {
+      const prev = JSON.parse(existing) as AdAttributionRecord;
+      prevParams = prev?.params ? Object.keys(prev.params).length : 0;
+    } catch {
+      prevParams = 0;      // 壊れている記録は上書きしてよい
+    }
+    if (prevParams > 0 || Object.keys(params).length === 0) return null;
+  }
 
+  // 2026-12-07: 以前は「拾えるものが何も無い訪問は記録しない」としていたため、
+  // 直接流入やオーガニックの問い合わせが全部「流入元: 記録なし」になり、
+  // 広告が効いていないのか計測できていないのかを区別できなかった
+  // （60日で55件のうち流入元が入っていたのは8件だけ）。
+  // パラメータも参照元も無い訪問も記録する。以後「記録なし」は
+  // この処理が動かなかったこと（JS無効・古いセッション）だけを意味する。
   const record: AdAttributionRecord = {
     params,
     referrer,

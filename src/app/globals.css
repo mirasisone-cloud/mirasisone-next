@@ -441,7 +441,7 @@ body {
 
 .wix-blog-kicker {
   margin: 0 0 10px;
-  color: #5e79e6;
+  color: #4257c4;
   font-family: "Oswald", "Noto Sans JP", sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -480,7 +480,7 @@ body {
 }
 
 .wix-blog-nav a.active {
-  color: #5e79e6;
+  color: #4257c4;
 }
 
 .wix-blog-nav button {
@@ -604,7 +604,7 @@ body {
 .wix-article-back {
   display: inline-block;
   margin-bottom: 38px;
-  color: #5e79e6;
+  color: #4257c4;
   font-size: 16px;
   text-decoration: none;
 }
@@ -1558,7 +1558,7 @@ body {
   max-width: 1040px;
   margin: 24px auto 0;
   font: 400 11px/1.6 "Inter", sans-serif;
-  color: #8c99ad;
+  color: #657284;
 }
 
 /* ===== /price 費用の目安（2026-11-02 追加） =====

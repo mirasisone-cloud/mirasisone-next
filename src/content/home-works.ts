@@ -16,8 +16,10 @@ export const homeWorksMarkup = `
         const note = "note" in work && work.note ? `<span class="real-work-note">${escapeHtml(work.note as string)}</span>` : "";
         // 自サイトの記事に飛ぶものだけは「映像」と言わない（和ノ音は解説記事）
         const label = external ? "映像を見る" : "詳しく見る";
+        // aria-label は付けない。見えている文（カテゴリー＋案件名）と食い違うと
+        // label-content-name-mismatch で落ちる。中身がそのまま読み上げの名前になる。
         return `<article class="works-card real-work" data-tags="${work.category}">
-        <a class="real-work-link" href="${work.href}"${external ? ` target="_blank" rel="noopener"` : ""} aria-label="${escapeHtml(work.title)}を${label}${external ? "（新しいタブで開きます）" : ""}">
+        <a class="real-work-link" href="${work.href}"${external ? ` target="_blank" rel="noopener"` : ""}>
           <span class="real-work-photo"><img src="${work.image}" alt="${escapeHtml(work.alt)}" width="${work.width}" height="${work.height}" loading="lazy" decoding="async"><span class="real-work-play" aria-hidden="true">${label}</span></span>
           <span class="real-work-caption"><span class="real-work-category">${work.category}</span><span class="real-work-title">${escapeHtml(work.title)}</span>${note}</span>
         </a>

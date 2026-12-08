@@ -267,6 +267,13 @@ export function StaticHtmlPage({ page, contactLinks = false, pageId }: StaticHtm
           }
 
           form.reset();
+          // 送信が通ったことの印。/thanks の LeadEvent はこれを見て計上する。
+          // 印が無いと、/thanks に直接来ただけの訪問まで問い合わせとして数えてしまう。
+          try {
+            window.sessionStorage.setItem("lead_submit_token", String(Date.now()));
+          } catch {
+            // 使えない環境では参照元(/contact)で判定されるので、ここは握りつぶす
+          }
           window.location.href = "/thanks";
         } catch (error) {
           const message = error instanceof Error && error.name !== "TimeoutError" && error.name !== "TypeError"

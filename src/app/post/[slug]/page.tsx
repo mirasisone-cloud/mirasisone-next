@@ -241,6 +241,22 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             if (block.type === "quote") {
               return <blockquote key={index}>{block.text}</blockquote>;
             }
+            if (block.type === "link") {
+              if (!block.href || !block.text) return null;
+              // サイト内は同じタブで、外部サイト（出典・SNSなど）は新しいタブで開く
+              const internal = block.href.startsWith("/");
+              return (
+                <p className="wix-article-link" key={index}>
+                  {internal ? (
+                    <Link href={block.href}>{block.text}</Link>
+                  ) : (
+                    <a href={block.href} target="_blank" rel="noopener noreferrer">
+                      {block.text}
+                    </a>
+                  )}
+                </p>
+              );
+            }
             return null;
           })}
         </div>

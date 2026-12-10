@@ -7,7 +7,9 @@ export type BlogBlock =
   | { type: "table"; rows: string[][] }
   | { type: "image"; src: string; alt: string }
   | { type: "quote"; text: string }
-  | { type: "youtube"; url: string };
+  | { type: "youtube"; url: string }
+  // 記事内の案内リンク（関連記事・実績・問い合わせ・出典）。1ブロック1リンクで、行として表示する
+  | { type: "link"; text: string; href: string };
 
 /** blog-posts-data.json は手作業で更新されるため、表記ゆれや軽微な誤りでページが落ちないよう正規化する */
 type RawBlock = Partial<Record<string, unknown>> & { type?: string };

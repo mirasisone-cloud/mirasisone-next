@@ -1356,6 +1356,22 @@ body {
   line-height: 1.9;
 }
 
+/* 記事内の案内リンク（link ブロック）。直前の段落との間を詰めて、まとまりに見せる */
+.wix-article-body p.wix-article-link {
+  margin: -16px 0 0;
+}
+
+.wix-article-link a {
+  color: #4f63d6;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wix-article-link a:hover {
+  color: #263f86;
+}
+
 .wix-article-inline-image img {
   display: block;
   width: 100%;

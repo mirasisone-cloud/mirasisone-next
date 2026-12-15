@@ -52,13 +52,21 @@ test('first touch wins so moving to /contact does not overwrite the ad landing',
   assert.equal(store.get('mrs_attr'), first);
 });
 
-test('an internal referrer is not stored and a plain visit records nothing', () => {
+// 2026-12-07 に「パラメータも参照元も無い訪問も記録する」へ変えた（AdAttribution.tsx のコメント参照）。
+// このテストは変更前の挙動のままだったので、いまの仕様に合わせる。
+test('an internal referrer is not stored as a referrer and a plain visit is recorded as direct', () => {
   const internal = load({ referrer: ORIGIN + '/works' });
-  assert.equal(internal.api.captureAdAttribution(), null, '自サイト内の遷移は流入元ではない');
-  assert.equal(internal.store.has('mrs_attr'), false);
+  const internalRecord = internal.api.captureAdAttribution();
+  assert.ok(internalRecord);
+  assert.equal(internalRecord.referrer, undefined, '自サイト内の遷移は流入元ではない');
+  assert.equal(Object.keys(internalRecord.params).length, 0);
 
   const direct = load({});
-  assert.equal(direct.api.captureAdAttribution(), null, 'パラメータも参照元も無い訪問は記録しない');
+  const directRecord = direct.api.captureAdAttribution();
+  assert.ok(directRecord, 'パラメータも参照元も無い訪問も記録する（直接流入として区別するため）');
+  assert.equal(directRecord.referrer, undefined);
+  assert.equal(Object.keys(directRecord.params).length, 0);
+  assert.equal(direct.api.formatAdAttribution(directRecord).startsWith('直接流入'), true);
 });
 
 test('an organic search landing is recorded by its referrer alone', () => {

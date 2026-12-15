@@ -34,10 +34,38 @@ export default function LeadEvent() {
       // sessionStorage is unavailable (private mode etc.); still send the event.
     }
 
+    // フォーム送信時に残した目印を読む（StaticHtmlPage が保存する）。
+    // 読めなければ従来どおりパラメータ無しで generate_lead だけ送る。
+    type LeadMeta = {
+      has_budget?: boolean;
+      has_schedule?: boolean;
+      ad_click?: boolean;
+      campaign_id?: string;
+    };
+    let meta: LeadMeta | null = null;
+    try {
+      const raw = window.sessionStorage.getItem('lead_meta');
+      if (raw) meta = JSON.parse(raw) as LeadMeta;
+      window.sessionStorage.removeItem('lead_meta');
+    } catch {
+      meta = null;
+    }
+
+    // ご予算か実施予定時期が入っている問い合わせ＝営業の売り込みではない可能性が高いもの。
+    // GA4 で qualified_lead をキーイベントにし、Google広告にはこちらを取り込む想定。
+    const qualified = Boolean(meta && (meta.has_budget || meta.has_schedule));
+
     const send = () => {
       const w = window as unknown as GtagWindow;
       if (typeof w.gtag !== 'function') return false;
-      w.gtag('event', 'generate_lead');
+      const params = {
+        form_name: 'main_contact',
+        lead_quality: meta ? (qualified ? 'qualified' : 'basic') : 'unknown',
+        ad_click: meta?.ad_click ? 'yes' : 'no',
+        campaign_id: meta?.campaign_id || '(none)',
+      };
+      w.gtag('event', 'generate_lead', params);
+      if (qualified) w.gtag('event', 'qualified_lead', params);
       return true;
     };
 

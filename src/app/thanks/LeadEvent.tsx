@@ -11,31 +11,20 @@ const DEDUPE_WINDOW_MS = 10 * 60 * 1000;
 
 export default function LeadEvent() {
   useEffect(() => {
-    // Reaching this page from another page of our own site is a visit, not a
-    // submission. An empty or external referrer is treated as a submission so a
-    // real lead is never dropped when the browser withholds the referrer.
-    const referrer = document.referrer;
-    if (referrer.startsWith(window.location.origin)) {
-      let path = '';
-      try {
-        path = new URL(referrer).pathname;
-      } catch {
-        // Malformed referrer; fall through and treat it as a submission.
-      }
-      if (path && !path.startsWith('/contact')) return;
-    }
-
-    // Guard against reloads, but let a genuine later enquiry still count.
+    // 2026-12-15: 送信が成功したタブだけで数える。
+    // 以前は「参照元が空・外部」でも送信とみなしていたため、/thanks を直接開いた訪問
+    // （ブックマーク、タブの復元、リンクのプレビューやクローラーなど）まで問い合わせに
+    // 数えていた。送信成功時に StaticHtmlPage が残す lead_meta がなければ何もしない。
+    let hasMarker = false;
     try {
-      const last = Number(window.sessionStorage.getItem(DEDUPE_KEY) || 0);
-      if (last && Date.now() - last < DEDUPE_WINDOW_MS) return;
-      window.sessionStorage.setItem(DEDUPE_KEY, String(Date.now()));
+      hasMarker = window.sessionStorage.getItem('lead_meta') !== null;
     } catch {
-      // sessionStorage is unavailable (private mode etc.); still send the event.
+      // sessionStorage が使えない環境では送信の目印も残せないので数えない
     }
+    if (!hasMarker) return;
 
     // フォーム送信時に残した目印を読む（StaticHtmlPage が保存する）。
-    // 読めなければ従来どおりパラメータ無しで generate_lead だけ送る。
+    // 中身が壊れていても送信自体は成功しているので、generate_lead は送る。
     type LeadMeta = {
       has_budget?: boolean;
       has_schedule?: boolean;
@@ -46,9 +35,23 @@ export default function LeadEvent() {
     try {
       const raw = window.sessionStorage.getItem('lead_meta');
       if (raw) meta = JSON.parse(raw) as LeadMeta;
-      window.sessionStorage.removeItem('lead_meta');
     } catch {
       meta = null;
+    }
+    try {
+      // 再読み込みや後からの再訪で二重に数えないよう、目印は1回で消す
+      window.sessionStorage.removeItem('lead_meta');
+    } catch {
+      // 消せなくても続ける
+    }
+
+    // Guard against reloads, but let a genuine later enquiry still count.
+    try {
+      const last = Number(window.sessionStorage.getItem(DEDUPE_KEY) || 0);
+      if (last && Date.now() - last < DEDUPE_WINDOW_MS) return;
+      window.sessionStorage.setItem(DEDUPE_KEY, String(Date.now()));
+    } catch {
+      // sessionStorage is unavailable (private mode etc.); still send the event.
     }
 
     // ご予算か実施予定時期が入っている問い合わせ＝営業の売り込みではない可能性が高いもの。

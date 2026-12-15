@@ -127,8 +127,10 @@ function buildSubject(payload: ContactPayload) {
     text.length > max ? `${text.slice(0, max)}…` : text;
 
   const marks: string[] = [];
-  // 流入元が残っている＝広告からの着地。営業の売り込みにはまず付かない
-  if (value(payload, "attribution")) marks.push("広告");
+  // 広告クリック（gclid など）が残っているときだけ「広告」と付ける。
+  // 2026-12-15: 12/7 から直接流入も流入元として記録するようになり、
+  // 「流入元がある＝広告」では全件に付いてしまっていたので、広告の識別子で判定する。
+  if (/^(Google|Microsoft|Meta)広告/.test(value(payload, "attribution"))) marks.push("広告");
   const budget = value(payload, "budget");
   const schedule = value(payload, "schedule");
   if (budget) marks.push(brief(budget));

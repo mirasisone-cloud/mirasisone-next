@@ -266,6 +266,24 @@ export function StaticHtmlPage({ page, contactLinks = false, pageId }: StaticHtm
             throw new Error(result.message || "送信に失敗しました。");
           }
 
+          // 2026-12-15: /thanks で送る generate_lead に「どんな問い合わせか」を添えるための目印。
+          // 営業の売り込みにはまず入らない項目（ご予算・実施予定時期）と広告クリックの有無だけを残す。
+          // 名前やメールなど個人を特定する内容は入れない。
+          try {
+            const params = readAdAttribution()?.params ?? {};
+            window.sessionStorage.setItem(
+              "lead_meta",
+              JSON.stringify({
+                has_budget: Boolean(String(formData.get("budget") ?? "").trim()),
+                has_schedule: Boolean(String(formData.get("schedule") ?? "").trim()),
+                ad_click: Boolean(params.gclid || params.gbraid || params.wbraid),
+                campaign_id: params.gad_campaignid ?? "",
+              }),
+            );
+          } catch {
+            // 保存できなくても送信完了の流れは止めない
+          }
+
           form.reset();
           window.location.href = "/thanks";
         } catch (error) {

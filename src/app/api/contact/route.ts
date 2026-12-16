@@ -252,6 +252,53 @@ const CONTACT_PATH = "/contact";
 const THANKS_PATH = "/thanks";
 
 /**
+ * 2026-12-16: 屋内・屋外LPからの問い合わせを、このAPIでも受けられるようにする。
+ *
+ * 経緯：LPのフォームは Netlify Forms に保存されるが、通知メールが
+ * company@mirasisone.com にも mirasisone@gmail.com にも1通も届いていなかった
+ * （設定は両方とも入っていてエラー表示も無いのに配信されない。2026-12-16に本人と確認）。
+ * そのため実案件6件が2026-09-04以降ずっと気づかれないままだった。
+ * うち3件は広告由来（屋内24247049403が2件、主力23907107518が1件）。
+ * この経路は form@mirasisone.com から実際に届くことが確認できている唯一の経路。
+ *
+ * 許可するのはLPの2オリジンだけ。ワイルドカードは使わない。
+ * Originヘッダーが無い＝同一オリジンからの従来どおりの送信では、何も変わらない。
+ */
+const ALLOWED_CROSS_ORIGINS = new Set([
+  "https://indoor.mirasisone.com",
+  "https://outdoor.mirasisone.com",
+]);
+
+function corsHeaders(request: Request): Record<string, string> | null {
+  const origin = request.headers.get("origin");
+  if (!origin || !ALLOWED_CROSS_ORIGINS.has(origin)) return null;
+  return { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
+}
+
+/** 既存のレスポンスに CORS ヘッダーだけを足して返す（本文・ステータスはそのまま） */
+function withCors(response: Response, cors: Record<string, string> | null) {
+  if (!cors) return response;
+  const headers = new Headers(response.headers);
+  for (const [key, val] of Object.entries(cors)) headers.set(key, val);
+  return new NextResponse(response.body, { status: response.status, headers });
+}
+
+/** プリフライト。許可していないオリジンには CORS ヘッダーを返さない。 */
+export async function OPTIONS(request: Request) {
+  const cors = corsHeaders(request);
+  if (!cors) return new NextResponse(null, { status: 204 });
+  return new NextResponse(null, {
+    status: 204,
+    headers: {
+      ...cors,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "content-type",
+      "Access-Control-Max-Age": "86400",
+    },
+  });
+}
+
+/**
  * JavaScript が動かなかったときに飛んでくる素のフォーム送信かどうか。
  * /contact のフォームは <form method="post" action="/api/contact"> で、
  * 通常は StaticHtmlPage の useEffect が preventDefault して fetch に差し替える。
@@ -295,8 +342,10 @@ function nativeFormErrorPage(message: string) {
 }
 
 export async function POST(request: Request) {
+  const cors = corsHeaders(request);
   // JSON（通常の fetch 経路）はこれまでと完全に同じ処理を通す。
-  if (!isNativeFormPost(request)) return handleJsonPost(request);
+  // 同一オリジンからの送信では cors が null になり、従来とまったく同じ結果になる。
+  if (!isNativeFormPost(request)) return withCors(await handleJsonPost(request), cors);
 
   let fields: Record<string, string>;
   try {

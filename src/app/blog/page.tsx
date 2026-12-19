@@ -7,7 +7,7 @@ import { appUrl, DEFAULT_OG_IMAGE } from "@/content/site";
 import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
 
 export const metadata: Metadata = {
-  title: "プロジェクションマッピングの費用・事例ガイド",
+  title: "プロジェクションマッピングの記事一覧｜事例・東京・屋外",
   description:
     "MIRASISONEのブログ記事一覧です。プロジェクションマッピング、3D映像制作、デジタルサイネージ、空間演出に関する記事を掲載しています。",
   alternates: {

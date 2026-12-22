@@ -7,6 +7,8 @@ type ContactPayload = {
   schedule?: string;
   budget?: string;
   location?: string;
+  /** 会社名・団体名。個人からの相談もあるため任意（必須判定には入れない） */
+  company?: string;
   name?: string;
   kana?: string;
   email?: string;
@@ -149,6 +151,8 @@ function buildMessage(payload: ContactPayload) {
     ["実施予定時期", display(payload, "schedule")],
     ["ご予算", display(payload, "budget")],
     ["実施場所", value(payload, "location") || "未入力"],
+    // 2026-12-22 追加。案件管理で会社ごとにまとめられるようにする
+    ["会社名", display(payload, "company")],
     ["お名前", value(payload, "name")],
     ["ふりがな", display(payload, "kana")],
     ["メールアドレス", value(payload, "email")],

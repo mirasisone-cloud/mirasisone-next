@@ -25,6 +25,7 @@ export default function ContactPage() {
   const body = contactPage.body
     .replace('onsubmit="return handleContactPageSubmit(event)"', 'method="post" action="/api/contact"')
     .replace('<input type="checkbox" required>', '<input type="checkbox" name="privacy" value="accepted" required>')
+    .replace('id="company" name="company"', 'id="company" name="company" autocomplete="organization" maxlength="5000"')
     .replace('id="name" name="name"', 'id="name" name="name" autocomplete="name" maxlength="5000"')
     .replace('id="kana" name="kana"', 'id="kana" name="kana" maxlength="5000"')
     .replace('id="email" name="email"', 'id="email" name="email" autocomplete="email" inputmode="email" maxlength="254"')

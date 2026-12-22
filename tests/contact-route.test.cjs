@@ -106,3 +106,16 @@ test('attribution is not a required field and cannot bypass the length limit', a
   assert.equal((await h.post({ ...valid, attribution: '' })).status, 200, '流入元は必須ではない');
   assert.equal((await h.post({ ...valid, attribution: 'x'.repeat(5001) })).status, 400, '長さ制限は流入元にも効くべき');
 });
+
+// 2026-12-22 追加。会社名は任意で、通知メールに載り、HTMLとして解釈されないことを確認する。
+test('company name is optional, escaped and included in the notification mail', async () => {
+  const h = harness();
+  assert.equal((await h.post({ ...valid, company: '株式会社<b>架空</b>' })).status, 200);
+  assert.ok(h.calls[0].text.includes('会社名: 株式会社<b>架空</b>'), '通知メールに会社名の行がない');
+  assert.ok(h.calls[0].html.includes('株式会社&lt;b&gt;架空&lt;/b&gt;'));
+  assert.ok(!h.calls[0].html.includes('<b>架空'));
+
+  const none = harness();
+  assert.equal((await none.post(valid)).status, 200, '会社名は必須ではない');
+  assert.ok(none.calls[0].text.includes('会社名: 未記入'));
+});

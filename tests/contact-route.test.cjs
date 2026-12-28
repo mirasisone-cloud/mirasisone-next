@@ -129,6 +129,10 @@ test('automated link spam is dropped and genuine inquiries still go through', as
     { ...valid, overview: '-> https://share.google/1rdGrp1EsPg5j8KfG <<< We remind you that your account is qualified', location: 'You did it-> https://share.google/1rdGrp1EsPg5j8KfG', company: 'Microsoft', name: 'Robert Thompson', kana: 'You did it-> https://share.google/1rdGrp1EsPg5j8KfG' },
     // お名前などを綺麗にして概要だけにURLを置いてきた場合
     { ...valid, overview: 'Open a mystery gift www.example.com take a look', location: '', company: 'Boeing', name: 'Brian young', kana: '' },
+    // スキームを外して書き換えてきた場合（https:// を消しただけで素通りさせない）
+    { ...valid, overview: 'Open a mystery gift take a look', location: 'Lucky you>> share.google/abc123', company: 'Boeing', name: 'Brian young', kana: '' },
+    // 日本語を混ぜて概要だけにリンクを置いてきた場合（share.google はどこにあっても弾く）
+    { ...valid, overview: 'ご担当者様、こちらをご確認ください https://share.google/abc123', location: '東京都', company: '株式会社テスト', name: '山田太郎', kana: 'やまだたろう' },
   ];
   for (const body of spam) {
     const h = harness();

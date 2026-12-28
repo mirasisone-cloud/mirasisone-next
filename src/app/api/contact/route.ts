@@ -54,18 +54,29 @@ function notificationRecipients() {
  * レート制限にも掛からない。
  *
  * 本物を落とさないことを優先し、人間ならまず書かない形だけを対象にする。
+ *   0. どこかに share.google のリンクがある
  *   1. お名前・ふりがな・実施場所・会社名にURLが入っている
  *   2. プロジェクト概要にURLがあり、かつ入力全体に日本語が1文字も無い
  * 落としたものはログに残すので、本物を落としていないか後から確認できる。
  */
 const NO_URL_FIELDS: Array<keyof ContactPayload> = ["name", "kana", "location", "company"];
-/** スキーム付きURLと裸の www. だけを見る。「.com」等は会社名に出てくるので対象にしない */
-const URL_PATTERN = /https?:\/\/|\bwww\./i;
+/**
+ * スキーム付きURL・裸の www.・「ドメイン/パス」の3つを見る。
+ * 3つめが無いと `share.google/xxx` と書き換えるだけで素通りする。
+ * 「.com」単体（スラッシュなし）は会社名に出てくるので対象にしない。
+ */
+const URL_PATTERN = /https?:\/\/|\bwww\.|[a-z0-9][a-z0-9-]*\.[a-z]{2,}\//i;
+/** この連続投稿が使っているリンク短縮。どの項目にあっても自動投稿とみなす */
+const BLOCKED_HOSTS = /share\.google/i;
 /** ひらがな・カタカナ・漢字のいずれか */
 const JAPANESE_PATTERN = /[\u3041-\u3096\u30A1-\u30FA\u4E00-\u9FFF]/;
 
 /** 自動投稿なら理由（ログ用の短い文字列）、そうでなければ null */
 function spamReason(payload: ContactPayload) {
+  if (Object.values(payload).some((entry) => BLOCKED_HOSTS.test(String(entry ?? "")))) {
+    return "blocked host";
+  }
+
   for (const key of NO_URL_FIELDS) {
     if (URL_PATTERN.test(value(payload, key))) return `URL in ${key}`;
   }

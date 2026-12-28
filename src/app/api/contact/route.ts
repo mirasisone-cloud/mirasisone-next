@@ -47,6 +47,36 @@ function notificationRecipients() {
     .filter(Boolean);
   return list.length > 0 ? list : [FALLBACK_TO_EMAIL];
 }
+/**
+ * 自動投稿（スパム）判定。2026-12-27 夜から share.google のリンクを貼る投稿が
+ * 10分間隔で届き、12-28 には本物の相談が受信箱で完全に埋もれていた。
+ * ハニーポット（company_website）は埋められず、1件ずつ間隔を空けてくるので
+ * レート制限にも掛からない。
+ *
+ * 本物を落とさないことを優先し、人間ならまず書かない形だけを対象にする。
+ *   1. お名前・ふりがな・実施場所・会社名にURLが入っている
+ *   2. プロジェクト概要にURLがあり、かつ入力全体に日本語が1文字も無い
+ * 落としたものはログに残すので、本物を落としていないか後から確認できる。
+ */
+const NO_URL_FIELDS: Array<keyof ContactPayload> = ["name", "kana", "location", "company"];
+/** スキーム付きURLと裸の www. だけを見る。「.com」等は会社名に出てくるので対象にしない */
+const URL_PATTERN = /https?:\/\/|\bwww\./i;
+/** ひらがな・カタカナ・漢字のいずれか */
+const JAPANESE_PATTERN = /[\u3041-\u3096\u30A1-\u30FA\u4E00-\u9FFF]/;
+
+/** 自動投稿なら理由（ログ用の短い文字列）、そうでなければ null */
+function spamReason(payload: ContactPayload) {
+  for (const key of NO_URL_FIELDS) {
+    if (URL_PATTERN.test(value(payload, key))) return `URL in ${key}`;
+  }
+
+  const overview = value(payload, "overview");
+  const everything = NO_URL_FIELDS.map((key) => value(payload, key)).join("") + overview;
+  if (URL_PATTERN.test(overview) && !JAPANESE_PATTERN.test(everything)) return "URL + no Japanese";
+
+  return null;
+}
+
 /** 1項目あたりの最大文字数（極端に長い投稿を弾く） */
 const MAX_FIELD_LENGTH = 5000;
 
@@ -406,6 +436,15 @@ async function handleJsonPost(request: Request) {
 
   // ハニーポットが埋まっていればボット。成功したように見せて黙って破棄する
   if (value(payload, "company_website")) {
+    return NextResponse.json({ message: "送信しました。" });
+  }
+
+  // 2026-12-28 追加。ハニーポットをすり抜ける自動投稿（share.google のリンク貼り）を弾く。
+  // ボットに学習させないよう、ハニーポットと同じく成功したように見せて破棄する。
+  // 本物を落としていないか後から確認できるよう、落とした内容はログに残す。
+  const spam = spamReason(payload);
+  if (spam) {
+    console.warn(`[contact] 自動投稿として破棄 (${spam}):\n` + buildMessage(payload).text);
     return NextResponse.json({ message: "送信しました。" });
   }
 

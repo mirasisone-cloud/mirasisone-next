@@ -15,7 +15,7 @@ function harness({ configured = true, outcomes = [] } = {}) {
   const context = vm.createContext({
     exports: module.exports, module, require: (name) => { assert.equal(name, 'next/server'); return require(name); },
     process: { env: configured ? { RESEND_API_KEY: 'test-only', CONTACT_FROM_EMAIL: 'test@example.invalid', CONTACT_TO_EMAIL: 'team@example.invalid, backup@example.invalid' } : {} },
-    console: { error() {} }, AbortSignal,
+    console: { error() {}, warn() {} }, AbortSignal,
     fetch: async (url, options) => {
       assert.equal(url, 'https://api.resend.com/emails');
       calls.push(JSON.parse(options.body));
@@ -118,4 +118,35 @@ test('company name is optional, escaped and included in the notification mail', 
   const none = harness();
   assert.equal((await none.post(valid)).status, 200, '会社名は必須ではない');
   assert.ok(none.calls[0].text.includes('会社名: 未記入'));
+});
+
+// 2026-12-28 追加。share.google のリンクを貼る自動投稿が 10分間隔で届き、
+// 本物の相談が受信箱で埋もれた。実際に届いた内容をそのまま並べて、
+// 弾けること・本物を落とさないことの両方を確認する。
+test('automated link spam is dropped and genuine inquiries still go through', async () => {
+  const spam = [
+    { ...valid, overview: '>> https://share.google/EOEdTO63ESK10m0eX <<< Gently, we hope you to consider this option.', location: 'Congratulations>> https://share.google/EOEdTO63ESK10m0eX', company: 'PepsiCo', name: 'Dorothy Robinson', kana: 'Congratulations>> https://share.google/EOEdTO63ESK10m0eX' },
+    { ...valid, overview: '-> https://share.google/1rdGrp1EsPg5j8KfG <<< We remind you that your account is qualified', location: 'You did it-> https://share.google/1rdGrp1EsPg5j8KfG', company: 'Microsoft', name: 'Robert Thompson', kana: 'You did it-> https://share.google/1rdGrp1EsPg5j8KfG' },
+    // お名前などを綺麗にして概要だけにURLを置いてきた場合
+    { ...valid, overview: 'Open a mystery gift www.example.com take a look', location: '', company: 'Boeing', name: 'Brian young', kana: '' },
+  ];
+  for (const body of spam) {
+    const h = harness();
+    assert.equal((await h.post(body)).status, 200, 'ボットには成功したように見せる');
+    assert.equal(h.calls.length, 0, 'スパムで通知メールを送ってはいけない');
+  }
+
+  const legit = [
+    // 2026-12-28 に実際に届いた広告経由の相談
+    { ...valid, overview: '飲食店での導入検討', location: '東京都渋谷区渋谷123456', company: '株式会社Kei', name: '木下慧哉', kana: '' },
+    // 参考URLを貼ってくる本物の相談
+    { ...valid, overview: '弊社サイト https://example.co.jp を参考に、店舗での導入を検討しています。', location: '大阪市北区', company: '株式会社サンプル', name: '山田太郎', kana: 'やまだたろう' },
+    // 英語の本物（URLが無ければ落とさない）
+    { ...valid, overview: 'We are planning a projection mapping event in Tokyo. Could you share your pricing?', location: 'Tokyo', company: 'Example Inc.', name: 'John Smith', kana: '' },
+  ];
+  for (const body of legit) {
+    const h = harness();
+    assert.equal((await h.post(body)).status, 200);
+    assert.equal(h.calls.length, 2, `本物を落としてはいけない: ${body.name}`);
+  }
 });

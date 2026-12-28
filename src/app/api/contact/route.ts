@@ -92,6 +92,75 @@ function isRateLimited(ip: string) {
   return history.length > RATE_LIMIT_MAX;
 }
 
+function clientIp(request: Request) {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}
+
+/**
+ * Cloudflare Turnstile（人かどうかの確認）。
+ *
+ * 2026-12-28 に追加。12/27 から機械的なスパムが始まり、12/27 だけで34件、
+ * 12月の送信100件のうち56件がスパムだった（本文に share.google のリンクと英文の
+ * 釣り文句が入る同じ型）。ハニーポットは埋めずに素通りし、10〜11分おきに1件ずつ
+ * 送ってくるのでレート制限（10分5件）にも引っかかっていない。
+ *
+ * TURNSTILE_SECRET_KEY が未設定のあいだは検証そのものを行わない。
+ * キーを入れるまでフォームが止まることはない。
+ */
+const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+/** Turnstile のウィジェットが作る入力項目の名前（固定） */
+const TURNSTILE_FIELD = "cf-turnstile-response";
+
+async function verifyTurnstile(token: string, ip: string): Promise<boolean> {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  // 画面にウィジェットが出ていなければトークンは作られない。
+  // 秘密鍵だけ先に設定されるとフォームが全部弾かれてしまうので、
+  // サイトキーと秘密鍵の両方がそろっているときだけ検証する。
+  if (!secret || !process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) return true;
+  if (!token) return false;
+
+  try {
+    const body = new URLSearchParams({ secret, response: token });
+    if (ip !== "unknown") body.set("remoteip", ip);
+    const response = await fetch(TURNSTILE_VERIFY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      signal: AbortSignal.timeout(5000),
+    });
+    const data = (await response.json()) as { success?: boolean };
+    return data?.success === true;
+  } catch {
+    // Cloudflare に届かないときは通す。スパムを1件受けるより、
+    // 本物の問い合わせを1件落とすほうが損が大きい
+    return true;
+  }
+}
+
+/**
+ * 送信内容からトークンだけを取り出す。
+ * 本体の処理（handleJsonPost）は中身を知らないままにしたいので、
+ * clone したほうを読んで、元のリクエストには手をつけない。
+ */
+async function readTurnstileToken(request: Request, native: boolean) {
+  try {
+    const copy = request.clone();
+    if (native) {
+      const raw = (await copy.formData()).get(TURNSTILE_FIELD);
+      return typeof raw === "string" ? raw : "";
+    }
+    const json = (await copy.json()) as Record<string, unknown> | null;
+    const raw = json?.[TURNSTILE_FIELD];
+    return typeof raw === "string" ? raw : "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * 稼働中のキャンペーンID。通知メールで「どのキャンペーン由来か」をその場で読めるようにする。
  * ここに無いIDはそのまま数字で表示する（新しいキャンペーンを作っても壊れない）。
@@ -347,9 +416,27 @@ function nativeFormErrorPage(message: string) {
 
 export async function POST(request: Request) {
   const cors = corsHeaders(request);
+  const native = isNativeFormPost(request);
+
+  // Turnstile は /contact の画面からの送信にだけ要求する。
+  // 屋内・屋外LPは通知をここへ中継しているが（各LPの js/main.js）、
+  // LP 側にウィジェットが無いため、許可済みオリジン（cors あり）は対象外にする。
+  // 逆に言えば、Origin を偽ったサーバー間の送信はこの関門を抜けられる。
+  // いま届いているスパムはブラウザでフォームを送る型なので、まずここを塞ぐ。
+  if (cors === null) {
+    const token = await readTurnstileToken(request, native);
+    if (!(await verifyTurnstile(token, clientIp(request)))) {
+      const message =
+        "送信を確認できませんでした。お手数ですが、ページを再読み込みしてから、もう一度お試しください。";
+      return native
+        ? nativeFormErrorPage(message)
+        : NextResponse.json({ message }, { status: 400 });
+    }
+  }
+
   // JSON（通常の fetch 経路）はこれまでと完全に同じ処理を通す。
   // 同一オリジンからの送信では cors が null になり、従来とまったく同じ結果になる。
-  if (!isNativeFormPost(request)) return withCors(await handleJsonPost(request), cors);
+  if (!native) return withCors(await handleJsonPost(request), cors);
 
   let fields: Record<string, string>;
   try {

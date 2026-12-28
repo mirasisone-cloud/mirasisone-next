@@ -9,6 +9,8 @@ type ContactPayload = {
   location?: string;
   /** 会社名・団体名。個人からの相談もあるため任意（必須判定には入れない） */
   company?: string;
+  /** 企業HPのURL。任意。URLを入れる欄なので NO_URL_FIELDS には入れない */
+  company_url?: string;
   name?: string;
   kana?: string;
   email?: string;
@@ -194,6 +196,8 @@ function buildMessage(payload: ContactPayload) {
     ["実施場所", value(payload, "location") || "未入力"],
     // 2026-12-22 追加。案件管理で会社ごとにまとめられるようにする
     ["会社名", display(payload, "company")],
+    // 企業HPのURL（任意）。会社の事業内容を事前に確認するために載せる
+    ["企業HPのURL", display(payload, "company_url")],
     ["お名前", value(payload, "name")],
     ["ふりがな", display(payload, "kana")],
     ["メールアドレス", value(payload, "email")],

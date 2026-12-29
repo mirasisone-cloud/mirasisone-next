@@ -154,3 +154,21 @@ test('automated link spam is dropped and genuine inquiries still go through', as
     assert.equal(h.calls.length, 2, `本物を落としてはいけない: ${body.name}`);
   }
 });
+
+// 企業HPのURL欄（任意）。通知メールに載り、HTMLとして解釈されず、URLでも自動投稿扱いにならないことを確認する。
+// 一方で、会社名欄にURLを入れた投稿は従来どおり弾かれる。
+test('company url is optional, escaped, and not treated as spam', async () => {
+  const h = harness();
+  assert.equal((await h.post({ ...valid, company_url: 'https://example.co.jp/about?a=1&b=<i>2</i>' })).status, 200);
+  assert.ok(h.calls[0].text.includes('企業HPのURL: https://example.co.jp/about?a=1&b=<i>2</i>'), '通知メールにURLの行がない');
+  assert.ok(h.calls[0].html.includes('&lt;i&gt;2&lt;/i&gt;'));
+  assert.ok(!h.calls[0].html.includes('<i>2'));
+
+  const none = harness();
+  assert.equal((await none.post(valid)).status, 200, '企業HPのURLは必須ではない');
+  assert.ok(none.calls[0].text.includes('企業HPのURL: 未記入'));
+
+  const spam = harness();
+  assert.equal((await spam.post({ ...valid, company: 'https://example.co.jp/' })).status, 200, '迷惑判定は成功を装って破棄する仕様');
+  assert.equal(spam.calls.length, 0, '会社名欄のURLは従来どおり破棄されるべき');
+});

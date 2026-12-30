@@ -21,7 +21,14 @@ export const metadata: Metadata = {
   },
 };
 
+// Cloudflare Turnstile のサイトキー（公開してよい値）。
+// 未設定のあいだはウィジェットを出さない＝API 側も検証しないので、従来どおり送信できる。
+const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+
 export default function ContactPage() {
+  const turnstileWidget = turnstileSiteKey
+    ? `<div class="cf-turnstile" data-sitekey="${turnstileSiteKey}" data-language="ja"></div>`
+    : "";
   const body = contactPage.body
     .replace('onsubmit="return handleContactPageSubmit(event)"', 'method="post" action="/api/contact"')
     .replace('<input type="checkbox" required>', '<input type="checkbox" name="privacy" value="accepted" required>')
@@ -32,16 +39,22 @@ export default function ContactPage() {
     .replace('id="email" name="email"', 'id="email" name="email" autocomplete="email" inputmode="email" maxlength="254"')
     .replace('id="overview" name="overview"', 'id="overview" name="overview" maxlength="5000"')
     .replace('id="location" name="location"', 'id="location" name="location" maxlength="5000"')
-    .replace('<button class="form-submit"', '<p class="contact-feedback" role="alert" tabindex="-1" hidden></p><button class="form-submit"');
+    .replace('<button class="form-submit"', `${turnstileWidget}<p class="contact-feedback" role="alert" tabindex="-1" hidden></p><button class="form-submit"`);
   const style = contactPage.style + `
     .contact-feedback:not([hidden]) { display: block; margin: 20px 0; padding: 16px; border: 1px solid #b54747; background: #fff4f4; color: #8d2525; font: 400 15px/1.8 "Noto Sans JP",sans-serif; overflow-wrap: anywhere; }
     .contact-form :is(.form-input,.form-select,.form-textarea) { font-size: 16px; }
     .contact-form .form-submit:disabled { cursor: wait; opacity: .7; }
+    .contact-form .cf-turnstile { margin: 20px 0 4px; }
     .nav-drawer { max-height: calc(100dvh - 64px); overflow-y: auto; }
   `;
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(breadcrumbJsonLd("お問い合わせ", "/contact"))} />
+      {/* StaticHtmlPage のスクリプト注入は requestIdleCallback のあとなので、
+          Turnstile はここで直に読む。フォームを埋め終わる前にトークンを用意させる。 */}
+      {turnstileSiteKey ? (
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
+      ) : null}
       <StaticHtmlPage page={{ ...contactPage, body, style }} />
     </>
   );

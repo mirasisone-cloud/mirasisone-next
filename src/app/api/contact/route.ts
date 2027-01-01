@@ -1,6 +1,51 @@
 import { NextResponse } from "next/server";
+// テストハーネスで差し替えられるよう、エイリアス（@/）ではなく相対パスで読む
+import {
+  LP_ORIGIN_SITES,
+  buildPmIngestBody,
+  classifyChannel,
+  formatLeadBlock,
+  parseAttribution,
+  publicAttributionBlock,
+  resolveInquiryId,
+  signHmac,
+  verifySignedRequest,
+  type Channel,
+  type LeadAttribution,
+  type PublicLeadBlock,
+  type SourceSite,
+} from "../../../lib/lead-tracking";
 
-type ContactPayload = {
+/**
+ * 2027-01 追加。流入元の構造化項目（docs/lead-tracking.md）。
+ * 屋内LPは実装済みで、HP（StaticHtmlPage）も同じ形で送る。どれも任意項目。
+ * attribution_json が正で、トップレベルは欠落の補完に使う。
+ */
+type StructuredAttributionFields = {
+  inquiry_id?: string;
+  source_site?: string;
+  form_name?: string;
+  landing_page?: string;
+  referrer_host?: string;
+  utm_source?: string;
+  utm_medium?: string;
+  utm_campaign?: string;
+  utm_term?: string;
+  utm_content?: string;
+  ad_platform?: string;
+  gad_campaignid?: string;
+  /** JSON文字列またはオブジェクト（version:1）。click ID はこの中の click_ids にだけ入る */
+  attribution_json?: string | Record<string, unknown>;
+};
+
+/** 構造化項目のキー。迷惑判定（本文のURL検査）の対象にはしない */
+const STRUCTURED_KEYS = new Set<string>([
+  "inquiry_id", "source_site", "form_name", "landing_page", "referrer_host",
+  "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+  "ad_platform", "gad_campaignid", "attribution_json",
+]);
+
+type ContactPayload = StructuredAttributionFields & {
   consultation?: string;
   overview?: string;
   status?: string;
@@ -59,7 +104,8 @@ function notificationRecipients() {
  *   0. どこかに share.google のリンクがある
  *   1. お名前・ふりがな・実施場所・会社名にURLが入っている
  *   2. プロジェクト概要にURLがあり、かつ入力全体に日本語が1文字も無い
- * 落としたものはログに残すので、本物を落としていないか後から確認できる。
+ * 2027-01: 落とした内容の全文ログは廃止した（本文・個人情報をログに残さない）。
+ * 理由の分類と inquiry_id だけを1行JSONで残し、PM にも spam として送る。
  */
 const NO_URL_FIELDS: Array<keyof ContactPayload> = ["name", "kana", "location", "company"];
 /**
@@ -73,19 +119,25 @@ const BLOCKED_HOSTS = /share\.google/i;
 /** ひらがな・カタカナ・漢字のいずれか */
 const JAPANESE_PATTERN = /[\u3041-\u3096\u30A1-\u30FA\u4E00-\u9FFF]/;
 
-/** 自動投稿なら理由（ログ用の短い文字列）、そうでなければ null */
-function spamReason(payload: ContactPayload) {
-  if (Object.values(payload).some((entry) => BLOCKED_HOSTS.test(String(entry ?? "")))) {
-    return "blocked host";
+/** 破棄理由の分類。ログと PM にはこの分類だけを出す（項目名や本文は出さない） */
+type SpamReasonCode = "honeypot" | "blocked_host" | "url_in_field" | "url_no_japanese";
+
+/** 自動投稿なら理由の分類、そうでなければ null */
+function spamReason(payload: ContactPayload): SpamReasonCode | null {
+  // 構造化項目（流入元）は人が書く欄ではないので見ない。
+  // 参照元が share.google の本物の訪問者を落とさないため。
+  const typed = Object.entries(payload).filter(([key]) => !STRUCTURED_KEYS.has(key));
+  if (typed.some(([, entry]) => BLOCKED_HOSTS.test(String(entry ?? "")))) {
+    return "blocked_host";
   }
 
   for (const key of NO_URL_FIELDS) {
-    if (URL_PATTERN.test(value(payload, key))) return `URL in ${key}`;
+    if (URL_PATTERN.test(value(payload, key))) return "url_in_field";
   }
 
   const overview = value(payload, "overview");
   const everything = NO_URL_FIELDS.map((key) => value(payload, key)).join("") + overview;
-  if (URL_PATTERN.test(overview) && !JAPANESE_PATTERN.test(everything)) return "URL + no Japanese";
+  if (URL_PATTERN.test(overview) && !JAPANESE_PATTERN.test(everything)) return "url_no_japanese";
 
   return null;
 }
@@ -120,15 +172,21 @@ const recentSubmissions = new Map<string, number[]>();
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX = 5;
 
-function isRateLimited(ip: string) {
-  const now = Date.now();
-  const history = (recentSubmissions.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-  history.push(now);
-  recentSubmissions.set(ip, history);
+/**
+ * 破棄したスパムを PM へ送る回数の制限。仕組みは上と同じだが、入れ物は分ける
+ * （スパムの回数で、同じIPから来る本物の問い合わせを429にしないため）。
+ */
+const recentSpamForwards = new Map<string, number[]>();
 
-  if (recentSubmissions.size > 500) {
-    for (const [key, times] of recentSubmissions) {
-      if (times.every((t) => now - t >= RATE_LIMIT_WINDOW_MS)) recentSubmissions.delete(key);
+function isRateLimited(ip: string, bucket: Map<string, number[]> = recentSubmissions) {
+  const now = Date.now();
+  const history = (bucket.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+  history.push(now);
+  bucket.set(ip, history);
+
+  if (bucket.size > 500) {
+    for (const [key, times] of bucket) {
+      if (times.every((t) => now - t >= RATE_LIMIT_WINDOW_MS)) bucket.delete(key);
     }
   }
 
@@ -254,9 +312,15 @@ function buildSubject(payload: ContactPayload) {
   const detail = marks.length > 0 ? marks.join("｜") : "必須項目のみ";
   return `【MIRASISONE】${name} 様｜${detail}`;
 }
-function buildMessage(payload: ContactPayload) {
+/**
+ * 通知メールの本文。
+ * 2027-01: 先頭に「受付番号」（inquiry_id）、末尾に機械可読ブロックを足した。
+ * ブロックは PM の日次照合・復旧に使う（docs/lead-tracking.md）。click ID と個人情報は入れない。
+ */
+function buildMessage(payload: ContactPayload, lead: PublicLeadBlock) {
   const attribution = value(payload, "attribution");
   const rows = [
+    ["受付番号", lead.inquiry_id],
     ["ご相談内容", display(payload, "consultation")],
     ["プロジェクト概要", value(payload, "overview")],
     ["ご相談ステータス", display(payload, "status")],
@@ -274,7 +338,8 @@ function buildMessage(payload: ContactPayload) {
     ["流入元", attribution ? withCampaignName(attribution) : "記録なし"],
   ];
 
-  const text = rows.map(([label, rowValue]) => `${label}: ${rowValue}`).join("\n");
+  const block = formatLeadBlock(lead);
+  const text = rows.map(([label, rowValue]) => `${label}: ${rowValue}`).join("\n") + `\n\n${block}\n`;
   const html = `
     <h2>MIRASISONE お問い合わせ</h2>
     <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:720px">
@@ -289,13 +354,14 @@ function buildMessage(payload: ContactPayload) {
         )
         .join("")}
     </table>
+    <pre style="margin-top:24px;font-size:11px;color:#667085;white-space:pre-wrap;word-break:break-all">${escapeHtml(block)}</pre>
   `;
 
   return { text, html };
 }
 
-/** 送信者への自動返信メール */
-function buildAutoReply(payload: ContactPayload) {
+/** 送信者への自動返信メール。受付番号だけを足す（流入元・click ID は入れない） */
+function buildAutoReply(payload: ContactPayload, inquiryId: string) {
   const name = value(payload, "name");
   const text = `${name} 様
 
@@ -303,6 +369,7 @@ function buildAutoReply(payload: ContactPayload) {
 以下の内容で承りました。内容を確認のうえ、2営業日以内に担当者よりご連絡いたします。
 
 ──────────────────
+受付番号: ${inquiryId}
 ご相談内容: ${display(payload, "consultation")}
 実施予定時期: ${display(payload, "schedule")}
 ご予算: ${display(payload, "budget")}
@@ -324,7 +391,8 @@ ${FALLBACK_TO_EMAIL}
     <p>このたびはMIRASISONEへお問い合わせいただき、誠にありがとうございます。<br>
     以下の内容で承りました。内容を確認のうえ、2営業日以内に担当者よりご連絡いたします。</p>
     <table cellpadding="8" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:640px">
-      <tr><th align="left" style="border:1px solid #d7e3ec;background:#f6fbff;width:150px">ご相談内容</th><td style="border:1px solid #d7e3ec">${escapeHtml(display(payload, "consultation"))}</td></tr>
+      <tr><th align="left" style="border:1px solid #d7e3ec;background:#f6fbff;width:150px">受付番号</th><td style="border:1px solid #d7e3ec">${escapeHtml(inquiryId)}</td></tr>
+      <tr><th align="left" style="border:1px solid #d7e3ec;background:#f6fbff">ご相談内容</th><td style="border:1px solid #d7e3ec">${escapeHtml(display(payload, "consultation"))}</td></tr>
       <tr><th align="left" style="border:1px solid #d7e3ec;background:#f6fbff">実施予定時期</th><td style="border:1px solid #d7e3ec">${escapeHtml(display(payload, "schedule"))}</td></tr>
       <tr><th align="left" style="border:1px solid #d7e3ec;background:#f6fbff">ご予算</th><td style="border:1px solid #d7e3ec">${escapeHtml(display(payload, "budget"))}</td></tr>
       <tr><th align="left" style="border:1px solid #d7e3ec;background:#f6fbff">実施場所</th><td style="border:1px solid #d7e3ec">${escapeHtml(value(payload, "location") || "未入力")}</td></tr>
@@ -365,6 +433,161 @@ async function sendEmail({ apiKey, from, to, subject, text, html, replyTo }: Sen
 
   return response;
 }
+
+/** ログは1行JSON。本文・個人情報・click ID は決して入れない */
+function logEvent(level: "warn" | "error", event: Record<string, unknown>) {
+  console[level](JSON.stringify(event));
+}
+
+/**
+ * PM（案件管理）への送信。docs/lead-tracking.md の「PM ingest 契約」。
+ *
+ * PM_INQUIRY_INGEST_URL と PM_INQUIRY_INGEST_HMAC_SECRET が両方そろったときだけ送る。
+ * 両方無い＝導入前なので何もしない。片方だけ＝設定不備なので inquiry_id だけ警告に残す。
+ * 失敗しても問い合わせの受付・通知には影響させない（通知メールの機械可読ブロックで復旧できる）。
+ */
+const PM_TIMEOUT_MS = 2500;
+const PM_RETRY_DELAY_MS = 400;
+
+type PmConfig = { url: string; secret: string };
+
+function pmConfig(inquiryId: string): PmConfig | null {
+  const url = process.env.PM_INQUIRY_INGEST_URL?.trim();
+  const secret = process.env.PM_INQUIRY_INGEST_HMAC_SECRET?.trim();
+  if (!url && !secret) return null;
+  if (!url || !secret) {
+    logEvent("warn", { event: "pm_ingest_misconfigured", inquiry_id: inquiryId, reason: "partial_env" });
+    return null;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    logEvent("warn", { event: "pm_ingest_misconfigured", inquiry_id: inquiryId, reason: "invalid_url" });
+    return null;
+  }
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+  if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && local)) {
+    logEvent("warn", { event: "pm_ingest_misconfigured", inquiry_id: inquiryId, reason: "insecure_url" });
+    return null;
+  }
+  return { url: parsed.toString(), secret };
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** 1回だけ再送する（ネットワークエラー・タイムアウト・5xx・429）。成功したら true */
+async function sendToPm(config: PmConfig, body: ReturnType<typeof buildPmIngestBody>): Promise<boolean> {
+  const bodyText = JSON.stringify(body);
+  let failure: Record<string, unknown> = {};
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await sleep(PM_RETRY_DELAY_MS);
+    // 再送でも時刻ずれ許容に収まるよう、署名は毎回作り直す
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    let retryable = false;
+    try {
+      const response = await fetch(config.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": body.inquiry_id,
+          "X-Mirasisone-Timestamp": timestamp,
+          "X-Mirasisone-Signature": signHmac(config.secret, timestamp, bodyText),
+        },
+        body: bodyText,
+        signal: AbortSignal.timeout(PM_TIMEOUT_MS),
+      });
+      if (response.ok) return true;
+      failure = { status: response.status };
+      retryable = response.status >= 500 || response.status === 429;
+    } catch (error) {
+      // instanceof は実行環境（realm）をまたぐと外れるので、name だけを見る
+      const name = typeof error === "object" && error !== null && "name" in error
+        ? String((error as { name: unknown }).name)
+        : "";
+      failure = { reason: name === "TimeoutError" || name === "AbortError" ? "timeout" : "network" };
+      retryable = true;
+    }
+    if (!retryable) break;
+  }
+
+  logEvent("error", { event: "pm_ingest_failed", inquiry_id: body.inquiry_id, ...failure });
+  return false;
+}
+
+/**
+ * LP中継の署名（Turnstile の抜け道対策）。docs/lead-tracking.md の「LP中継署名」。
+ *
+ * LP（許可オリジン）からの送信は Turnstile を通らない。Origin は偽れるので、
+ * LP のサーバー側で署名してもらい、ここで確かめる。既定は off（従来どおり）。
+ *   monitor: 検証して、失敗は分類だけログに残して通す
+ *   enforce: 署名なし・不正・時刻ずれを403で拒否する
+ * enforce なのに秘密鍵が無いときは、拒否せず警告だけ残す。
+ * 環境変数の入れ忘れで LP の問い合わせが全部止まるほうが、スパムを受けるより損が大きいため。
+ */
+const RELAY_TIMESTAMP_HEADER = "x-mirasisone-relay-timestamp";
+const RELAY_SIGNATURE_HEADER = "x-mirasisone-relay-signature";
+
+type RelayResult = { verified: boolean | null; reject: boolean };
+
+function relaySignatureMode(): "off" | "monitor" | "enforce" {
+  const mode = process.env.LP_RELAY_SIGNATURE_MODE?.trim().toLowerCase();
+  return mode === "monitor" || mode === "enforce" ? mode : "off";
+}
+
+/** 送信本文が LP を名乗っているか（トップレベルまたは attribution_json の source_site） */
+function claimsLpSite(rawBody: string, native: boolean): boolean {
+  const isLp = (site: unknown) => site === "indoor_lp" || site === "outdoor_lp";
+  try {
+    if (native) return isLp(new URLSearchParams(rawBody).get("source_site"));
+    const parsed = JSON.parse(rawBody) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== "object") return false;
+    if (isLp(parsed.source_site)) return true;
+    const nested = typeof parsed.attribution_json === "string"
+      ? (JSON.parse(parsed.attribution_json) as Record<string, unknown> | null)
+      : (parsed.attribution_json as Record<string, unknown> | null | undefined);
+    return Boolean(nested && typeof nested === "object" && isLp(nested.source_site));
+  } catch {
+    return false;
+  }
+}
+
+async function checkRelaySignature(request: Request, native: boolean, originSite: SourceSite | undefined): Promise<RelayResult> {
+  const mode = relaySignatureMode();
+  if (mode === "off") return { verified: null, reject: false };
+
+  let rawBody = "";
+  try {
+    rawBody = await request.clone().text();
+  } catch {
+    rawBody = "";
+  }
+  if (!originSite && !claimsLpSite(rawBody, native)) return { verified: null, reject: false };
+
+  const secret = process.env.LP_RELAY_HMAC_SECRET?.trim();
+  if (!secret) {
+    logEvent("warn", { event: "relay_signature_misconfigured", mode, reason: "missing_secret" });
+    return { verified: null, reject: false };
+  }
+
+  const check = verifySignedRequest({
+    secret,
+    timestamp: request.headers.get(RELAY_TIMESTAMP_HEADER),
+    signature: request.headers.get(RELAY_SIGNATURE_HEADER),
+    body: rawBody,
+  });
+  if (check.ok) return { verified: true, reject: false };
+
+  logEvent("warn", { event: "relay_signature_invalid", mode, reason: check.reason, source_site: originSite ?? "claimed_lp" });
+  return { verified: false, reject: mode === "enforce" };
+}
+
+/** handleJsonPost に渡す、リクエスト単位の付帯情報 */
+type RequestMeta = {
+  origin: string | null;
+  relayVerified: boolean | null;
+};
 
 const CONTACT_PATH = "/contact";
 const THANKS_PATH = "/thanks";
@@ -410,7 +633,7 @@ export async function OPTIONS(request: Request) {
     headers: {
       ...cors,
       "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Access-Control-Allow-Headers": "content-type",
+      "Access-Control-Allow-Headers": `content-type, ${RELAY_TIMESTAMP_HEADER}, ${RELAY_SIGNATURE_HEADER}`,
       "Access-Control-Max-Age": "86400",
     },
   });
@@ -462,6 +685,18 @@ function nativeFormErrorPage(message: string) {
 export async function POST(request: Request) {
   const cors = corsHeaders(request);
   const native = isNativeFormPost(request);
+  const origin = cors ? request.headers.get("origin") : null;
+  const originSite = origin ? LP_ORIGIN_SITES[origin] : undefined;
+
+  // LP中継の署名（既定 off）。enforce のときだけ、署名の無い・不正な LP 送信を止める。
+  const relay = await checkRelaySignature(request, native, originSite);
+  if (relay.reject) {
+    const message = "送信を確認できませんでした。";
+    return native
+      ? nativeFormErrorPage(message)
+      : withCors(NextResponse.json({ message }, { status: 403 }), cors);
+  }
+  const meta: RequestMeta = { origin, relayVerified: relay.verified };
 
   // Turnstile は /contact の画面からの送信にだけ要求する。
   // 屋内・屋外LPは通知をここへ中継しているが（各LPの js/main.js）、
@@ -481,7 +716,7 @@ export async function POST(request: Request) {
 
   // JSON（通常の fetch 経路）はこれまでと完全に同じ処理を通す。
   // 同一オリジンからの送信では cors が null になり、従来とまったく同じ結果になる。
-  if (!native) return withCors(await handleJsonPost(request), cors);
+  if (!native) return withCors(await handleJsonPost(request, meta), cors);
 
   let fields: Record<string, string>;
   try {
@@ -500,6 +735,7 @@ export async function POST(request: Request) {
 
   const result = await handleJsonPost(
     new Request(request.url, { method: "POST", headers, body: JSON.stringify(fields) }),
+    meta,
   );
 
   if (result.ok) {
@@ -518,11 +754,53 @@ export async function POST(request: Request) {
   return nativeFormErrorPage(message);
 }
 
+function isPlainObject(input: unknown): input is Record<string, unknown> {
+  return typeof input === "object" && input !== null && !Array.isArray(input);
+}
+
+/** 受付1件ぶんの追跡情報（inquiry_id・受付時刻・流入元・チャネル） */
+type LeadContext = {
+  inquiryId: string;
+  receivedAt: string;
+  attribution: LeadAttribution;
+  channel: Channel;
+};
+
 /**
- * 旧 POST の本体。中身は1行も変えていない（JSON を受けて JSON を返す）。
- * 上の POST から、JSON のときはそのまま、素のフォームのときは積み替えて呼ばれる。
+ * 成功を装って破棄する（ハニーポット・自動投稿）。
+ * accepted と inquiry_id は返さない（画面側が GA4 に数えないようにするため）。
+ * ログは分類だけの1行。PM にも spam として送るが、同じIPから続く場合は送らない。
  */
-async function handleJsonPost(request: Request) {
+async function discardAsSpam(payload: ContactPayload, lead: LeadContext, reason: SpamReasonCode, ip: string, meta: RequestMeta) {
+  logEvent("warn", {
+    event: "contact_spam_discarded",
+    inquiry_id: lead.inquiryId,
+    source_site: lead.attribution.source_site,
+    reason_code: reason,
+    at: lead.receivedAt,
+  });
+
+  const config = pmConfig(lead.inquiryId);
+  if (config && !isRateLimited(ip, recentSpamForwards)) {
+    await sendToPm(config, buildPmIngestBody({
+      ...lead,
+      classification: "spam",
+      spamReason: reason,
+      hasBudget: Boolean(value(payload, "budget")),
+      hasSchedule: Boolean(value(payload, "schedule")),
+      relayVerified: meta.relayVerified,
+    }));
+  }
+
+  return NextResponse.json({ message: "送信しました。" });
+}
+
+/**
+ * 旧 POST の本体（JSON を受けて JSON を返す）。
+ * 上の POST から、JSON のときはそのまま、素のフォームのときは積み替えて呼ばれる。
+ * 2027-01: inquiry_id・流入元の構造化・PM連携を足した。従来の検証と順番は変えていない。
+ */
+async function handleJsonPost(request: Request, meta: RequestMeta) {
   let payload: ContactPayload;
 
   try {
@@ -531,23 +809,39 @@ async function handleJsonPost(request: Request) {
     return NextResponse.json({ message: "送信内容を読み取れませんでした。" }, { status: 400 });
   }
 
+  // attribution_json だけはオブジェクトも受け付ける。それ以外は従来どおり文字列のみ
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      Object.values(payload).some((entry) => typeof entry !== "string")) {
+      Object.entries(payload).some(([key, entry]) =>
+        key === "attribution_json"
+          ? !(typeof entry === "string" || isPlainObject(entry))
+          : typeof entry !== "string")) {
     return NextResponse.json({ message: "入力内容の形式をご確認ください。" }, { status: 400 });
   }
 
+  // 受付の時点で inquiry_id を確定する（送られてきた UUID があればそれを使う）
+  const attribution = parseAttribution(payload, {
+    origin: meta.origin,
+    relayVerified: meta.relayVerified,
+    legacyRecord: Boolean(value(payload, "attribution")),
+  });
+  const lead: LeadContext = {
+    inquiryId: resolveInquiryId(payload.inquiry_id),
+    receivedAt: new Date().toISOString(),
+    attribution,
+    channel: classifyChannel(attribution),
+  };
+  const ip = clientIp(request);
+
   // ハニーポットが埋まっていればボット。成功したように見せて黙って破棄する
   if (value(payload, "company_website")) {
-    return NextResponse.json({ message: "送信しました。" });
+    return discardAsSpam(payload, lead, "honeypot", ip, meta);
   }
 
   // 2026-12-28 追加。ハニーポットをすり抜ける自動投稿（share.google のリンク貼り）を弾く。
   // ボットに学習させないよう、ハニーポットと同じく成功したように見せて破棄する。
-  // 本物を落としていないか後から確認できるよう、落とした内容はログに残す。
   const spam = spamReason(payload);
   if (spam) {
-    console.warn(`[contact] 自動投稿として破棄 (${spam}):\n` + buildMessage(payload).text);
-    return NextResponse.json({ message: "送信しました。" });
+    return discardAsSpam(payload, lead, spam, ip, meta);
   }
 
   const missing = requiredFields.filter((field) => !value(payload, field));
@@ -556,7 +850,8 @@ async function handleJsonPost(request: Request) {
     return NextResponse.json({ message: "必須項目を入力してください。", missing }, { status: 400 });
   }
 
-  if (Object.values(payload).some((entry) => entry.length > MAX_FIELD_LENGTH)) {
+  if (Object.values(payload).some((entry) =>
+    (typeof entry === "string" ? entry : JSON.stringify(entry)).length > MAX_FIELD_LENGTH)) {
     return NextResponse.json({ message: "入力内容が長すぎます。" }, { status: 400 });
   }
 
@@ -573,7 +868,6 @@ async function handleJsonPost(request: Request) {
     );
   }
 
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "unknown";
   if (isRateLimited(ip)) {
     return NextResponse.json({ message: "送信回数の上限に達しました。しばらく時間をおいてお試しください。" }, { status: 429 });
   }
@@ -582,7 +876,7 @@ async function handleJsonPost(request: Request) {
   const to = notificationRecipients();
   const from = process.env.CONTACT_FROM_EMAIL ?? "MIRASISONE <onboarding@resend.dev>";
 
-  const { text, html } = buildMessage(payload);
+  const { text, html } = buildMessage(payload, publicAttributionBlock({ ...lead, classification: "valid" }));
   const subject = buildSubject(payload);
 
   if (!apiKey) {
@@ -612,7 +906,7 @@ async function handleJsonPost(request: Request) {
 
   // 自動返信は補助的な機能。失敗しても問い合わせ自体は成功として扱う
   try {
-    const autoReply = buildAutoReply(payload);
+    const autoReply = buildAutoReply(payload, lead.inquiryId);
     await sendEmail({
       apiKey,
       from,
@@ -626,5 +920,18 @@ async function handleJsonPost(request: Request) {
     console.error("[contact] 自動返信メールの送信に失敗しました（通知メールは送信済み）:", error);
   }
 
-  return NextResponse.json({ message: "送信しました。" });
+  // PM 連携は通知メールが届いたあとに送る。失敗しても受付は成功のまま
+  // （通知メールの機械可読ブロックと inquiry_id で日次照合・復旧する）。
+  const config = pmConfig(lead.inquiryId);
+  if (config) {
+    await sendToPm(config, buildPmIngestBody({
+      ...lead,
+      classification: "valid",
+      hasBudget: Boolean(value(payload, "budget")),
+      hasSchedule: Boolean(value(payload, "schedule")),
+      relayVerified: meta.relayVerified,
+    }));
+  }
+
+  return NextResponse.json({ message: "送信しました。", inquiry_id: lead.inquiryId, accepted: true });
 }

@@ -13,7 +13,7 @@ const compiled = ts.transpileModule(source, {
 
 const ORIGIN = 'https://mirasisone.com';
 
-function load({ search = '', referrer = '', pathname = '/', storage = null, storageThrows = false } = {}) {
+function load({ search = '', referrer = '', pathname = '/', storage = null, storageThrows = false, crypto = globalThis.crypto } = {}) {
   const store = new Map(Object.entries(storage ?? {}));
   const sessionStorage = {
     getItem(key) { if (storageThrows) throw new Error('blocked'); return store.has(key) ? store.get(key) : null; },
@@ -25,7 +25,8 @@ function load({ search = '', referrer = '', pathname = '/', storage = null, stor
     require: (name) => (name === 'react' ? { useEffect() {} } : require(name)),
     window: { location: { search, pathname, origin: ORIGIN }, sessionStorage },
     document: { referrer },
-    URLSearchParams, JSON, Date, Object,
+    URLSearchParams, URL, JSON, Date, Object,
+    ...(crypto ? { crypto } : {}),
   });
   vm.runInContext(compiled, context);
   return { api: module.exports, store };
@@ -98,6 +99,63 @@ test('a corrupt stored record reads as absent rather than throwing', () => {
   const { api } = load({ storage: { mrs_attr: 'not json' } });
   assert.equal(api.readAdAttribution(), null);
   assert.equal(api.formatAdAttribution(null), '記録なし');
+});
+
+// 2027-01 追加。/api/contact へ送る構造化した流入元（attribution_json）
+test('structured attribution keeps click ids inside click_ids and reduces the referrer to a hostname', () => {
+  const { api } = load({
+    search: '?gad_source=1&gad_campaignid=24247049403&gclid=TESTGCLID&utm_source=google&utm_medium=cpc',
+    referrer: 'https://WWW.Google.co.jp/search?q=private+query',
+    pathname: '/works',
+  });
+  const structured = api.buildStructuredAttribution(api.captureAdAttribution());
+  assert.equal(structured.version, 1);
+  assert.equal(structured.source_site, 'hp');
+  assert.equal(structured.form_name, 'main_contact');
+  assert.equal(structured.landing_page, '/works');
+  assert.equal(structured.referrer_host, 'www.google.co.jp', '参照元はホスト名だけ（検索語を持ち出さない）');
+  assert.equal(structured.utm_source, 'google');
+  assert.equal(structured.utm_medium, 'cpc');
+  assert.equal(structured.gad_campaignid, '24247049403');
+  assert.equal(structured.ad_platform, 'google_ads');
+  assert.equal(structured.click_ids.gclid, 'TESTGCLID');
+  assert.match(structured.captured_at, /^\d{4}-\d{2}-\d{2}T/);
+
+  const { click_ids: clickIds, ...rest } = structured;
+  assert.ok(!JSON.stringify(rest).includes('TESTGCLID'), 'click ID は click_ids の外に出さない');
+  assert.ok(!('gad_source' in structured), 'gad_source は構造化項目に出さない');
+  assert.equal(Object.keys(clickIds).length, 1);
+});
+
+test('structured attribution derives the ad platform and returns null without a record', () => {
+  const platform = (search) => {
+    const { api } = load({ search });
+    return api.buildStructuredAttribution(api.captureAdAttribution()).ad_platform;
+  };
+  assert.equal(platform('?gad_source=1'), 'google_ads', 'gad_source だけでも Google 広告と判定する');
+  assert.equal(platform('?msclkid=m1'), 'microsoft_ads');
+  assert.equal(platform('?fbclid=f1'), 'meta_ads');
+  assert.equal(platform('?utm_source=newsletter'), 'none');
+  assert.equal(platform(''), 'none');
+
+  const { api } = load({ referrer: 'not a url' });
+  assert.equal(api.buildStructuredAttribution(api.captureAdAttribution()).referrer_host, '');
+  assert.equal(api.buildStructuredAttribution(null), null, '記録なし（unknown）と直接流入（direct）を区別する');
+});
+
+test('newInquiryId returns a UUID v4, with and without crypto.randomUUID', () => {
+  const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const native = load().api;
+  assert.match(native.newInquiryId(), UUID_V4);
+  assert.notEqual(native.newInquiryId(), native.newInquiryId());
+
+  let filled = 0;
+  const getRandomValuesOnly = load({ crypto: { getRandomValues: (bytes) => { filled += 1; return globalThis.crypto.getRandomValues(bytes); } } }).api;
+  assert.match(getRandomValuesOnly.newInquiryId(), UUID_V4);
+  assert.equal(filled, 1, 'randomUUID が無ければ getRandomValues で組み立てる');
+
+  const noCrypto = load({ crypto: null }).api;
+  assert.match(noCrypto.newInquiryId(), UUID_V4);
 });
 
 test('over-long values are truncated so the API length limit is never hit', () => {

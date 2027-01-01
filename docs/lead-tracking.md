@@ -98,15 +98,21 @@ PM_INQUIRY_INGEST_URL と PM_INQUIRY_INGEST_HMAC_SECRET が**両方**あると�
 
 ### リクエスト
 
+エンドポイントは PM の `POST <PMホスト>/api/inquiries/ingest`（PM branch `feat/lead-tracking-attribution` で実装済み・本番未デプロイ）。
+`PM_INQUIRY_INGEST_URL` にはこのパスまで含めた https URL を設定する。
+
 ```
-POST <PM_INQUIRY_INGEST_URL>
+POST <PM_INQUIRY_INGEST_URL>   （= <PMホスト>/api/inquiries/ingest）
 Content-Type: application/json
 Idempotency-Key: <inquiry_id>
 X-Mirasisone-Timestamp: <unix秒>
 X-Mirasisone-Signature: sha256=<HMAC-SHA256 hex of "<timestamp>.<raw body>">
 ```
 
-body:
+これが正規形式。PM は互換のため `X-Inquiry-Timestamp` / `X-Inquiry-Signature` 等の別名も受けるが、HP は正規形式だけを送る。
+署名対象は、送った timestamp の文字列と生の body（送信したバイト列そのまま）。
+
+body（このフラット形式が正）:
 
 ```json
 {
@@ -136,11 +142,40 @@ body:
 
 ### PM 側で検証すること
 
-1. `X-Mirasisone-Timestamp` が現在から5分以内
+1. `X-Mirasisone-Timestamp` が現在から5分以内（±300秒）
 2. `sha256=` + HMAC-SHA256(secret, `${timestamp}.${生のbody}`) の hex と `X-Mirasisone-Signature` を定数時間比較
    （`src/lib/lead-tracking.ts` の `verifySignedRequest()` と同じ手順）
-3. `Idempotency-Key`（＝inquiry_id）で重複排除。再送・日次照合で同じ inquiry_id が何度来ても1件にする
-4. `click_ids` は制限項目として保存し、一覧・通知・エクスポートに出さない
+3. `Idempotency-Key`（＝inquiry_id）で重複排除。再送・日次照合で同じ inquiry_id が何度来ても1件にする。
+   `Idempotency-Key` が body の `inquiry_id` と食い違えば 400
+4. `version` は `1` のみ。`version` があって `1` 以外なら 400
+5. body は 64KB まで
+6. `click_ids` は制限項目として保存し、一覧・通知・エクスポートに出さない
+
+### PM の応答
+
+| 状態 | 応答 |
+|---|---|
+| 新規に取り込んだ | `201`（`duplicate: false`） |
+| 同じ inquiry_id 等の再送 | `200`（`duplicate: true`） |
+| 入力不正（version・Idempotency-Key 不一致など） | `400` |
+| 署名不正・時刻ずれ | `401` |
+| body が 64KB 超 | `413` |
+| PM 側の秘密鍵が未設定 | `503` |
+
+- 応答に click ID の値は含まれない（`hasClickIds` の有無だけ）
+- HP は 2xx を成功とみなす。再送するのは 5xx・429・ネットワークエラー・タイムアウトのときだけ（下の「送るタイミング・再送」）。
+  400/401/413 は再送しても直らないので再送しない。PM の鍵未設定（503）は1回再送したうえで `pm_ingest_failed` になる
+
+### PM 側での保存
+
+- 項目は camelCase に写す: `source_site`→`sourceSite` など。
+  `gad_campaignid`→`campaignId`、`captured_at`→`capturedAt`、`has_budget`→`hasBudget`、`has_schedule`→`hasSchedule`、
+  `relay_verified`→`relayVerified`（真偽値以外は `null`）
+- `click_ids` は制限項目 `clickIds` にだけ保存する。個人情報は保存しない（そもそも body に無い）
+- `channel` は HP が送った値をそのまま使わず、PM が body から**再判定**する。`source_site` / `form_name` だけ、
+  または `ad_platform:"none"` だけでは着地の記録なしとみなして `unknown`。着地等の記録があり参照元が無ければ `direct`
+  （HP 側の判定規則「channel 判定」と同じ考え方）
+- `classification:"valid"` → 台帳の status `new`。`classification:"spam"` → status `spam` で記録し、案件は作らない
 
 ### 送るタイミング・再送
 
@@ -209,8 +244,9 @@ LP は静的サイトで、送信はブラウザの `js/main.js` から直接 `/
 
 | 変数 | 置き場所 | 用途 |
 |---|---|---|
-| `PM_INQUIRY_INGEST_URL` | Vercel | PM の取り込みエンドポイント（https） |
-| `PM_INQUIRY_INGEST_HMAC_SECRET` | Vercel と PM サーバーに**同じ値** | PM 送信の署名 |
+| `PM_INQUIRY_INGEST_URL` | Vercel | PM の取り込みエンドポイント。`https://<PMホスト>/api/inquiries/ingest` とパスまで含める |
+| `PM_INQUIRY_INGEST_HMAC_SECRET` | Vercel | PM 送信の署名。下の PM 側の変数と**同じ値** |
+| `PM_INQUIRY_INGEST_SECRET` | PM サーバー | PM 側の検証用の秘密鍵（正式名）。互換で `PM_INQUIRY_INGEST_HMAC_SECRET` / `INQUIRY_INGEST_HMAC_SECRET` も読む。名前は HP と違うが値は同じにする。未設定だと PM は 503 を返す |
 | `LP_RELAY_HMAC_SECRET` | Vercel と LP のサーバー側（Netlify Function）に**同じ値** | LP中継の署名 |
 | `LP_RELAY_SIGNATURE_MODE` | Vercel | `off` / `monitor` / `enforce` |
 
@@ -237,19 +273,31 @@ LP は静的サイトで、送信はブラウザの `js/main.js` から直接 `/
 
 ## 7. ロールアウト順序
 
-1. このブランチをマージ（環境変数なしでは PM 送信も署名検証もしない。通知メールに受付番号と機械可読ブロックが増えるだけ）
-2. PM 側の取り込みエンドポイントを用意（署名検証・Idempotency-Key での重複排除・click_ids の制限保存）
-3. PM の検証環境に向けて、手元（`http://localhost`）から送って署名・body を確かめる
-4. Vercel に `PM_INQUIRY_INGEST_URL` と `PM_INQUIRY_INGEST_HMAC_SECRET` を設定 → 本番の問い合わせが PM に入ることを確認
-5. 日次照合（通知メールのブロック × PM）を回し始める
-6. 屋外LP を屋内LPと同じ送信形式にそろえる
-7. LP中継署名: LP 側のサーバー署名（または Turnstile）を用意 → `monitor` → `enforce`
+済んでいること:
+
+- HP: このブランチに実装済み（未マージ）
+- 屋内LP（`49874b3`）・屋外LP（`f558545`）: トップレベル12項目（`inquiry_id` / `source_site` / `form_name` / `landing_page` / `referrer_host` /
+  `utm_*` 5つ / `ad_platform` / `gad_campaignid`）と `attribution_json` 文字列（`version:1`、click_ids はその中だけ）を送る形に実装済み。
+  HP が受け付ける形式であることはコード上で確認済み（LP の `ad_platform` 空文字は HP で導出または `none` に正規化）
+- PM: 問い合わせ台帳と `POST /api/inquiries/ingest` を PM branch `feat/lead-tracking-attribution` に実装済み（本番未デプロイ）。
+  HP の実際の送信形式との突合で、PM 側に互換の受け付けを追加済み
+
+残り（それぞれ承認を取ってから、この順で）:
+
+1. HP のこのブランチを main にマージ＝本番公開（環境変数なしでは PM 送信も署名検証もしない。通知メールに受付番号と機械可読ブロックが増えるだけ）
+2. PM を main にマージして本番デプロイ
+3. 秘密鍵を作り、PM サーバー（`PM_INQUIRY_INGEST_SECRET`）→ Vercel（`PM_INQUIRY_INGEST_URL` / `PM_INQUIRY_INGEST_HMAC_SECRET`）の順に設定
+   （先に PM 側を入れておけば、HP が送り始めた時点で 503 にならない）
+4. 本番でテスト送信を1件行い、PM に 201 で入る・再送で 200（duplicate）になる・click ID が一覧に出ないことを確認
+5. 日次照合（通知メールのブロック × PM）を回し始める。導入前・導入直後に取りこぼした分の backfill もここで行う
+6. LP中継署名: LP 側のサーバー署名（または Turnstile）を用意 → `monitor` → `enforce`
 
 ## 8. 未検証事項
 
-- 本番の Resend・PM・LP との結合は未検証（テストはすべてモックの fetch）。本番の環境変数は変更していない
-- PM 側の取り込みエンドポイントは未実装・未確認（契約はこのファイルが正）
-- 屋外LPの送信形式（`source_site:"outdoor_lp"`・`form_name:"outdoor-contact"`）は、屋内LPと同じ形で送ってくる前提
+- 本番の Resend・PM・LP との結合は未検証。HP↔PM は、HP のロジックで生成した body と署名を PM の検証・ingest（ローカルのテストクライアント）に通す結合確認まで済みで、本番の HTTP 送受信は未確認
+- 本番の環境変数は変更していない。PM 送信用の秘密鍵は未作成・未設定（HP・PM とも）。PM の ingest は本番未デプロイ
+- 屋内LP・屋外LPの送信形式はコード上の確認のみ。実ブラウザからの送信、Netlify 上の LP、GA4 の `generate_lead` 計上は未検証
+- 日次照合・backfill は未実行（手順は「取りこぼしの復旧」にあるが、まだ回していない）
 - LP中継署名を使う LP 側のサーバー署名（Netlify Function 等）は未実装。`monitor` / `enforce` はそれができてから
 - 約2.5秒×2回の PM 送信は応答を待ってから返すため、PM が落ちているときは問い合わせの応答が最大約5.5秒遅くなる
   （画面のタイムアウトは45秒なので送信失敗にはならない）

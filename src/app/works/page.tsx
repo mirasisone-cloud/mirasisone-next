@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import { StaticHtmlPage } from "@/components/StaticHtmlPage";
 import { worksPage } from "@/content/works";
-import { withWorkLinks, workLinkStyles } from "@/content/works-links";
+import { caseLinkStyles, withCaseLinks, withWorkLinks, workLinkStyles } from "@/content/works-links";
+import { workCases } from "@/content/work-cases";
 import { BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE } from "@/content/site";
 import { breadcrumbJsonLd, jsonLdScript, servicesJsonLd } from "@/content/structured-data";
 
 // 実績カードから映像のページへ飛べるようにする（2026-11-25。理由は works-links.ts に書いた）
-const page = { ...worksPage, body: withWorkLinks(worksPage.body), style: worksPage.style + workLinkStyles };
+// 実績一覧の下に、実績詳細ページと自治体・地方向けページへの導線を足す（2027-01-02）
+const page = {
+  ...worksPage,
+  body: withCaseLinks(withWorkLinks(worksPage.body), workCases),
+  style: worksPage.style + workLinkStyles + caseLinkStyles,
+};
 
 export const metadata: Metadata = {
   title: "制作実績・サービス｜プロジェクションマッピング / 3DCG",

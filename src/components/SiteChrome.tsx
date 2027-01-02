@@ -42,6 +42,7 @@ export function SiteFooter() {
         <Link href="/">トップ</Link>
         <Link href="/works">実績・サービス</Link>
         <Link href="/price">費用の目安</Link>
+        <Link href="/regional">自治体・地方の方へ</Link>
         <Link href="/blog">記事一覧</Link>
         <Link href="/company">会社概要</Link>
         <Link href="/recruit">採用情報</Link>

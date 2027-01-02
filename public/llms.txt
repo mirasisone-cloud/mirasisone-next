@@ -14,6 +14,7 @@
 - [トップ](https://mirasisone.com/): 事業内容、提供価値、制作の流れ、よくある質問。
 - [実績・サービス](https://mirasisone.com/works): プロジェクションマッピング、3DCG映像制作、AR・XRコンテンツ、イマーシブ空間演出の制作領域と実績19件。
 - [費用の目安](https://mirasisone.com/price): 屋内200万円から、屋外500万円から。規模別の金額、含まれるもの、費用を左右する変数、費用に関するよくある質問。
+- [自治体・地方の方へ](https://mirasisone.com/regional): 「日本の夜から、面白くしていく。」城郭・寺社・歴史的建造物・まちなかの夜の集客をプロジェクションマッピングでつくる進め方、課題、費用（屋外500万円から・屋内200万円から、税抜）、準備期間、よくある質問。
 - [会社概要](https://mirasisone.com/company): 会社名、代表、所在地、事業内容。
 - [採用情報](https://mirasisone.com/recruit): 映像クリエイター、3DCGクリエイター、空間演出プランナー、テクニカルディレクターの募集。
 - [記事一覧](https://mirasisone.com/blog): プロジェクションマッピング・空間演出の解説記事と導入事例。
@@ -40,6 +41,19 @@
 - [3DCGデジタルサイネージ制作の費用と活用事例](https://mirasisone.com/post/3dcg-digital-signage): コンテンツ設計から納品まで。
 
 ## 導入事例
+
+### 実績詳細ページ（課題・やったこと）
+
+- [小人シェフのレストラン Whitely（渋谷）](https://mirasisone.com/works/whitely): 3DCGの小人シェフが料理と連動するテーブルプロジェクションマッピング。
+- [麻布 和ノ音](https://mirasisone.com/works/wanote-azabu): 270度の壁面投影とテーブル投影、インタラクティブ演出を組み合わせた空間演出。
+- [大阪万博 大阪ヘルスケアパビリオン「ミライの大阪 食文化ゾーン」](https://mirasisone.com/works/expo-osaka-healthcare-pavilion): 食文化の過去・現在・未来を描いた映像演出とナレーション制作。
+- [KEN by Kamatsuda（ドバイ）](https://mirasisone.com/works/ken-by-kamatsuda-dubai): 日本食レストランの入口の通路を包むイマーシブ映像。
+- [Transit 5915（フィリピン・マニラ）](https://mirasisone.com/works/transit-5915-manila): 日本の歴史と文化をテーマに店内全体を映像で包んだスポーツバー。
+- [YAKINIKU 37 west NY（新橋）](https://mirasisone.com/works/yakiniku-37-west-ny): 壁とテーブルを使った記念日向けの店内演出。
+- [新大久保シンクロビジョン 3DCG映像](https://mirasisone.com/works/shin-okubo-sync-vision): 2面の大型ビジョンを白虎が行き来する3DCG映像。
+- [リンガーハット「牡蠣ちゃんぽん」季節限定CM](https://mirasisone.com/works/ringerhut-kaki-champon-cm): 3DCGと実写を掛け合わせたフードCM。
+
+### 導入事例の記事
 
 - [麻布「和ノ音」プロジェクションマッピング導入事例](https://mirasisone.com/post/wanote-azabu-projection-mapping-270-immersive): 270度の没入空間とテーブル演出。
 - [プロジェクションマッピングレストラン東京｜Whitely×和ノ音](https://mirasisone.com/post/projection-mapping-restaurant-tokyo-whitely-wanote): 「食べる体験」の設計。

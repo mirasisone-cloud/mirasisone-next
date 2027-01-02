@@ -19,6 +19,7 @@ export const homeAnswerMarkup = `
     <ul class="home-answer-links">
       <li><a href="/works">制作実績を見る<span aria-hidden="true">→</span></a></li>
       <li><a href="/price">費用の目安を見る<span aria-hidden="true">→</span></a></li>
+      <li><a href="/regional">自治体・地方の夜の集客<span aria-hidden="true">→</span></a></li>
       <li><a href="https://indoor.mirasisone.com">屋内プロジェクションマッピング（店舗・飲食店向け）<span aria-hidden="true">↗</span></a></li>
       <li><a href="https://outdoor.mirasisone.com">屋外プロジェクションマッピング（城郭・寺社・自治体イベント向け）<span aria-hidden="true">↗</span></a></li>
     </ul>

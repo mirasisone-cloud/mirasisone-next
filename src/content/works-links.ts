@@ -68,3 +68,57 @@ export const workLinkStyles = `
     .work-card-play { top: 9px; right: 9px; padding: 5px 9px; font-size: 9px; }
   }
 `;
+
+/**
+ * 実績詳細ページ（/works/[slug]）と自治体・地方向けページへの導線。2027-01-02 追加。
+ * 実績カードはすでに映像へのリンクになっている（上の withWorkLinks）ので、カードの中に
+ * リンクを重ねず（a の入れ子になる）、実績一覧の下に別のセクションとして置く。
+ */
+const escapeHtml = (s: string) =>
+  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+export function withCaseLinks(body: string, cases: readonly { slug: string; title: string; category: string }[]) {
+  const items = cases
+    .map(
+      (c) =>
+        `<li><a href="/works/${encodeURIComponent(c.slug)}"><span class="case-index-category">${escapeHtml(c.category)}</span><span class="case-index-title">${escapeHtml(c.title)}</span><span class="case-index-more" aria-hidden="true">→</span></a></li>`,
+    )
+    .join("");
+  const section = `
+    <section id="case-studies" class="case-index" aria-labelledby="case-index-title">
+      <div class="container">
+        <p class="kicker font-en">Case Studies</p>
+        <h2 id="case-index-title" class="section-title font-serif case-index-heading">実績をくわしく見る</h2>
+        <p class="case-index-lead">課題と、MIRASISONEがやったことを1件ずつまとめています。</p>
+        <ul class="case-index-list">${items}</ul>
+        <p class="case-index-regional"><a href="/regional">自治体・地方の夜の集客について<span aria-hidden="true">→</span></a></p>
+      </div>
+    </section>
+  `;
+  return body.includes("</main>") ? body.replace("</main>", `${section}</main>`) : body + section;
+}
+
+export const caseLinkStyles = `
+  .case-index { padding: 24px 0 96px; }
+  .case-index-heading { font-size: clamp(26px, 3.6vw, 42px) !important; }
+  .case-index-lead { margin: 14px 0 28px; color: var(--muted, #687592); font-size: 14px; line-height: 1.9; }
+  .case-index-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .case-index-list a {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 16px;
+    height: 100%; padding: 18px 20px; border: 1px solid #dbe3ee; border-radius: 4px;
+    background: rgba(255,255,255,0.78); color: var(--ink, #253058); text-decoration: none;
+    transition: background .2s ease, border-color .2s ease;
+  }
+  .case-index-category { grid-column: 1; color: #6a5b91; font-size: 11px; letter-spacing: .08em; }
+  .case-index-title { grid-column: 1; font-size: 15px; font-weight: 500; line-height: 1.6; }
+  .case-index-more { grid-column: 2; grid-row: 1 / span 2; color: var(--purple, #7B6CF6); }
+  .case-index-list a:hover { background: #fff; border-color: #b9c3d6; }
+  .case-index-list a:hover .case-index-title { text-decoration: underline; text-underline-offset: 3px; }
+  .case-index-list a:focus-visible, .case-index-regional a:focus-visible { outline: 2px solid var(--purple, #7B6CF6); outline-offset: 3px; }
+  .case-index-regional { margin-top: 24px; }
+  .case-index-regional a { display: inline-flex; gap: 10px; color: #42667a; font-size: 14px; text-underline-offset: 3px; }
+  @media (max-width: 760px) {
+    .case-index { padding: 8px 0 64px; }
+    .case-index-list { grid-template-columns: minmax(0, 1fr); }
+  }
+`;

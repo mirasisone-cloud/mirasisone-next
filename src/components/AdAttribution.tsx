@@ -111,6 +111,99 @@ export function formatAdAttribution(record: AdAttributionRecord | null): string 
 }
 
 /**
+ * 2027-01 追加。/api/contact へ送る構造化した流入元（attribution_json の中身）。
+ * 屋内LPと同じ形（docs/lead-tracking.md）。click ID は click_ids の中にだけ入れる。
+ * サーバー側（src/lib/lead-tracking.ts）でも改めて検証・サニタイズする。
+ */
+export type StructuredAttribution = {
+  version: 1;
+  source_site: 'hp';
+  form_name: 'main_contact';
+  landing_page: string;
+  referrer_host: string;
+  utm_source: string;
+  utm_medium: string;
+  utm_campaign: string;
+  utm_term: string;
+  utm_content: string;
+  ad_platform: 'google_ads' | 'microsoft_ads' | 'meta_ads' | 'none';
+  gad_campaignid: string;
+  captured_at: string;
+  click_ids: Partial<Record<'gclid' | 'gbraid' | 'wbraid' | 'msclkid' | 'fbclid', string>>;
+};
+
+const CLICK_ID_PARAMS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid'] as const;
+
+/** 参照元のURLからホスト名だけを取り出す。読めなければ空文字 */
+function referrerHost(referrer: string | undefined) {
+  if (!referrer) return '';
+  try {
+    return new URL(referrer).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 保存済みの記録を構造化する。記録が無ければ null
+ * （サーバー側で「記録なし（unknown）」と「直接流入（direct）」を区別するため、空の記録は作らない）。
+ */
+export function buildStructuredAttribution(record: AdAttributionRecord | null): StructuredAttribution | null {
+  if (!record) return null;
+  const params = record.params ?? {};
+  const text = (key: string) => (typeof params[key] === 'string' ? params[key] : '');
+
+  const clickIds: StructuredAttribution['click_ids'] = {};
+  for (const key of CLICK_ID_PARAMS) {
+    if (text(key)) clickIds[key] = text(key);
+  }
+
+  // gad_source は Google 広告の判定にだけ使い、構造化項目には出さない
+  let adPlatform: StructuredAttribution['ad_platform'] = 'none';
+  if (clickIds.gclid || clickIds.gbraid || clickIds.wbraid || text('gad_source') || text('gad_campaignid')) {
+    adPlatform = 'google_ads';
+  } else if (clickIds.msclkid) {
+    adPlatform = 'microsoft_ads';
+  } else if (clickIds.fbclid) {
+    adPlatform = 'meta_ads';
+  }
+
+  return {
+    version: 1,
+    source_site: 'hp',
+    form_name: 'main_contact',
+    landing_page: record.landing,
+    referrer_host: referrerHost(record.referrer),
+    utm_source: text('utm_source'),
+    utm_medium: text('utm_medium'),
+    utm_campaign: text('utm_campaign'),
+    utm_term: text('utm_term'),
+    utm_content: text('utm_content'),
+    ad_platform: adPlatform,
+    gad_campaignid: text('gad_campaignid'),
+    captured_at: record.at,
+    click_ids: clickIds,
+  };
+}
+
+/** 送信ごとの受付番号（UUID v4）。crypto.randomUUID が無い環境では自前で組み立てる */
+export function newInquiryId(): string {
+  const cryptoApi = (globalThis as { crypto?: Crypto }).crypto;
+  if (cryptoApi && typeof cryptoApi.randomUUID === 'function') return cryptoApi.randomUUID();
+
+  const bytes = new Uint8Array(16);
+  if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') {
+    cryptoApi.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
  * 着地時の流入元を拾って保存する。保存したレコード、または保存しなかった理由を返す。
  * 副作用は sessionStorage への書き込みだけなので、テストから直接呼べる。
  */

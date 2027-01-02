@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegacyPageShell } from "@/components/LegacyPageLayout";
 import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
-import { DEFAULT_OG_IMAGE } from "@/content/site";
+import { BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "採用情報｜3DCG・空間演出クリエイター募集",
@@ -12,6 +12,7 @@ export const metadata: Metadata = {
     canonical: "/recruit",
   },
   openGraph: {
+    ...BASE_OPEN_GRAPH,
     title: "RECRUIT | MIRASISONE",
     description:
       "MIRASISONEの採用情報です。映像制作、3DCG、プロジェクションマッピング、空間演出に関わるクリエイターを募集しています。",

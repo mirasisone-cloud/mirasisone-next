@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LegacyPageShell } from "@/components/LegacyPageLayout";
 import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
-import { DEFAULT_OG_IMAGE } from "@/content/site";
+import { BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "プライバシーポリシー",
@@ -11,6 +11,7 @@ export const metadata: Metadata = {
     canonical: "/privacy-policy",
   },
   openGraph: {
+    ...BASE_OPEN_GRAPH,
     title: "Privacy Policy | MIRASISONE",
     description:
       "MIRASISONEのプライバシーポリシーです。個人情報の取得、利用、管理、第三者提供、開示請求等について定めています。",

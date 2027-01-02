@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { StaticHtmlPage } from "@/components/StaticHtmlPage";
 import { topPage } from "@/content/top";
 import { blogPosts } from "@/content/blog";
-import { APP_ORIGIN } from "@/content/site";
+import { APP_ORIGIN, BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE } from "@/content/site";
 import { homeLayoutStyles } from "@/content/home-layout-styles";
 import { HomeIntro } from "@/components/HomeIntro";
 import { faqJsonLd, jsonLdScript } from "@/content/structured-data";
@@ -13,6 +13,7 @@ import { HomeMotion } from "@/components/HomeMotion";
 import { homeMediaStyles } from "@/content/home-media-styles";
 import { compactHomeContent, homeMobileStyles, withMobileCtaBar } from "@/content/home-mobile";
 import { homeWorksMarkup, homeWorksStyles } from "@/content/home-works";
+import { homeAnswerStyles, withHomeAnswer } from "@/content/home-answer";
 
 const TOP_TITLE = "プロジェクションマッピング・空間演出の企画制作｜MIRASISONE（東京）";
 const TOP_DESCRIPTION =
@@ -26,11 +27,11 @@ export const metadata: Metadata = {
     canonical: APP_ORIGIN,
   },
   openGraph: {
+    ...BASE_OPEN_GRAPH,
     title: TOP_TITLE,
     description: TOP_DESCRIPTION,
     url: APP_ORIGIN,
-    type: "website",
-    images: [{ url: "/top-hero-pm-poster.webp" }],
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 
@@ -114,6 +115,8 @@ export default function HomePage() {
     homeServicesMarkup,
   )))).replace(/<section class="testimonials-section">[\s\S]*?<\/section>/, "")
     .replace(/<section id="venues" class="works-section">[\s\S]*?<\/section>/, homeWorksMarkup);
+  // 「何の会社か・いくらか・どれくらいかかるか」をヒーローの直後に平文で置く（home-answer.ts）
+  const bodyWithAnswer = withHomeAnswer(body);
   // Preserve phrase boundaries instead of letting the imported copy script flatten the titles.
   const scriptTags = topPage.scriptTags?.map(script => ({
     ...script,
@@ -124,7 +127,7 @@ export default function HomePage() {
                 btn.style.removeProperty('color');
                 btn.style.removeProperty('-webkit-text-fill-color');`) : undefined,
   }));
-  const page = { ...topPage, title: TOP_TITLE, style: topPage.style + homeLayoutStyles + homeServicesStyles + homeRefinementStyles + homeMobileStyles + homeMediaStyles + homeWorksStyles, body, scriptTags };
+  const page = { ...topPage, title: TOP_TITLE, style: topPage.style + homeLayoutStyles + homeServicesStyles + homeRefinementStyles + homeMobileStyles + homeMediaStyles + homeWorksStyles + homeAnswerStyles, body: bodyWithAnswer, scriptTags };
   return (
     <>
       {/*

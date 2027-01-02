@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { blogNavCategories, blogPosts } from "@/content/blog";
-import { appUrl, DEFAULT_OG_IMAGE } from "@/content/site";
+import { appUrl, BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE } from "@/content/site";
 import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
 
 export const metadata: Metadata = {
@@ -14,6 +14,7 @@ export const metadata: Metadata = {
     canonical: appUrl("/blog"),
   },
   openGraph: {
+    ...BASE_OPEN_GRAPH,
     title: "TOPICS・NEWS | MIRASISONE",
     description:
       "MIRASISONEのブログ記事一覧です。プロジェクションマッピング、3D映像制作、デジタルサイネージ、空間演出に関する記事を掲載しています。",

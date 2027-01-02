@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LegacyPageShell } from "@/components/LegacyPageLayout";
 import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
-import { DEFAULT_OG_IMAGE } from "@/content/site";
+import { BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "会社概要｜プロジェクションマッピング制作会社",
@@ -11,6 +11,7 @@ export const metadata: Metadata = {
     canonical: "/company",
   },
   openGraph: {
+    ...BASE_OPEN_GRAPH,
     title: "COMPANY | MIRASISONE",
     description:
       "プロジェクションマッピングや3DCG制作を手掛けるMIRASISONEの会社概要、ミッション、ビジョン、バリューを紹介します。",

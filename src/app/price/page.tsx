@@ -10,7 +10,7 @@ import {
   priceVariables,
   type PriceTier,
 } from "@/content/price";
-import { appUrl, DEFAULT_OG_IMAGE } from "@/content/site";
+import { appUrl, BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE } from "@/content/site";
 
 const DESCRIPTION =
   "プロジェクションマッピングの費用の目安。屋内は200万円から、屋外は500万円から。規模別の金額と含まれるもの、費用を左右する変数を掲載しています。概算見積りだけのご相談も歓迎です。";
@@ -22,6 +22,7 @@ export const metadata: Metadata = {
     canonical: "/price",
   },
   openGraph: {
+    ...BASE_OPEN_GRAPH,
     title: "PRICING | MIRASISONE",
     description: DESCRIPTION,
     url: "/price",

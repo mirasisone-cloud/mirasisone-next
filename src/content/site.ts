@@ -10,6 +10,18 @@ export const APP_ORIGIN = "https://mirasisone.com";
  */
 export const DEFAULT_OG_IMAGE = { url: "/top-hero-pm-poster.webp", width: 1600, height: 1000 };
 
+/**
+ * どのページにも入れる og:site_name / og:locale / og:type。
+ * DEFAULT_OG_IMAGE と同じ理由（openGraph は親子でマージされない）で、ページ側が openGraph を
+ * 持つと layout.tsx の siteName・locale が消えていた。openGraph を持つページは先頭で展開すること。
+ * 記事ページは後ろで type: "article" に上書きする。
+ */
+export const BASE_OPEN_GRAPH = {
+  siteName: "MIRASISONE",
+  locale: "ja_JP",
+  type: "website",
+} as const;
+
 export function appUrl(path: string) {
   return `${APP_ORIGIN}${path}`;
 }

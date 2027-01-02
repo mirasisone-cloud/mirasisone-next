@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { StaticHtmlPage } from "@/components/StaticHtmlPage";
 import { contactPage } from "@/content/contact";
-import { appUrl, DEFAULT_OG_IMAGE } from "@/content/site";
+import { appUrl, BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE } from "@/content/site";
 import { breadcrumbJsonLd, jsonLdScript } from "@/content/structured-data";
 
 export const metadata: Metadata = {
@@ -13,6 +13,7 @@ export const metadata: Metadata = {
     canonical: appUrl("/contact"),
   },
   openGraph: {
+    ...BASE_OPEN_GRAPH,
     title: "CONTACT | MIRASISONE",
     description:
       "空間演出、プロジェクションマッピング、3DCGコンテンツ制作のご相談はこちら。企画・設計から実装まで、MIRASISONEがご対応します。",

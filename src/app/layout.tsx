@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
-import { APP_ORIGIN } from "@/content/site";
+import { APP_ORIGIN, BASE_OPEN_GRAPH, DEFAULT_OG_IMAGE } from "@/content/site";
 import { jsonLdScript, organizationJsonLd, websiteJsonLd } from "@/content/structured-data";
 import AdAttribution from "@/components/AdAttribution";
 
@@ -13,17 +13,14 @@ export const metadata: Metadata = {
   },
   description:
     "MIRASISONEは、プロジェクションマッピング、3DCG、AR・XRを活用し、空間体験の企画から制作、実装まで支援します。",
-  alternates: {
-    canonical: "/",
-  },
+  // canonical はここに置かない。置くと、指定を忘れたページ（404 など）まで
+  // すべて「正規URL = トップ」と宣言してしまう。公開ページは各 page.tsx で自分のURLを指定している。
   openGraph: {
-    siteName: "MIRASISONE",
-    locale: "ja_JP",
-    type: "website",
+    ...BASE_OPEN_GRAPH,
     // 既定のOG画像。これが無いと、個別に指定しているTOPと記事以外のページは
     // SNSやLINEで共有したとき画像なしのテキストリンクになり、
     // Twitterカードも summary_large_image から summary に落ちる（2026-11-26 に実測）。
-    images: [{ url: "/top-hero-pm-poster.webp", width: 1600, height: 1000 }],
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",

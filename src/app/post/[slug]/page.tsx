@@ -4,7 +4,7 @@ import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { notFound } from "next/navigation";
 import { blogPosts, getBlogPost } from "@/content/blog";
-import { appUrl, postCanonicalUrl, APP_ORIGIN } from "@/content/site";
+import { appUrl, postCanonicalUrl, APP_ORIGIN, BASE_OPEN_GRAPH } from "@/content/site";
 
 type BlogPostPageProps = {
   params: Promise<{
@@ -72,6 +72,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
       canonical: canonicalUrl,
     },
     openGraph: {
+      ...BASE_OPEN_GRAPH,
       title: `${post.title} | MIRASISONE`,
       description: post.description,
       url: canonicalUrl,

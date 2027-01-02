@@ -74,6 +74,10 @@ export function refineHomeContent(body: string) {
     .replace(/<div class="str2-item" data-img="([0-2])">/g, (_, index: string) => `<div class="str2-item" data-img="${index}" tabindex="0"><img class="strength-mobile-photo" src="${strengthImages[Number(index)]}" alt="${strengthAlts[Number(index)]}" loading="lazy" decoding="async">`)
     .replace(/<div class="about-ceo-placeholder-inner">[\s\S]*?<\/div>/, '<img class="about-ceo-photo" src="/ceo-soya-ito.png" alt="株式会社MIRASISONE 代表取締役 伊藤宗也" width="1448" height="1086" loading="lazy" decoding="async">')
     .replace('※ CEO略歴・メッセージを別途入稿', '')
+    // 取引先ロゴは全部 alt="partner" で、無限スクロール用に同じ列が2回並ぶ。
+    // 社名を推測で入れるわけにはいかないので、帯全体に1つだけ名前を付け、個々のロゴは読み上げない。
+    .replace('<div class="marquee-wrap">', '<div class="marquee-wrap" role="img" aria-label="取引先・パートナー企業のロゴ">')
+    .replaceAll('alt="partner"', 'alt=""')
     .replace('<a href="/">STORY</a>', '<a href="#ss-p3">STORY</a>')
     .replace('<a href="/">VALUE</a>', '<a href="#our-value">VALUE</a>')
     .replaceAll('href="#top"', 'href="#home-intro"');

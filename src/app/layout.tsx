@@ -71,14 +71,12 @@ export default function RootLayout({
         {children}
 
         <Script src="https://www.googletagmanager.com/gtag/js?id=G-37LHBTLMGH" strategy="afterInteractive" />
-        {/* GA4: G-37LHBTLMGH は既存のタグ（過去データ継続のため残す）。G-3TVCRYEEPG が正しい測定ID。
-            gtag.js の読み込みと初期化は1回だけにして、config を2つ並べる（各IDへ1回ずつ送信） */}
+        {/* GA4正本: G-37LHBTLMGH（2027-01-02決定）。mirasisone-homePage側G-3TVCRYEEPGは削除 */}
         <Script id="ga4-init" strategy="afterInteractive">{`
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           gtag('js', new Date());
           gtag('config', 'G-37LHBTLMGH');
-          gtag('config', 'G-3TVCRYEEPG');
         `}</Script>
         {/* Microsoft Clarity（ヒートマップ・セッション録画） */}
         <Script id="microsoft-clarity" strategy="afterInteractive">{`
